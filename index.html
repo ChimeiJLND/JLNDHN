@@ -205,13 +205,27 @@
   @media (max-width: 720px) { .brand { gap: 10px; } .brand .logo-emblem { height: 34px; } .brand .sys h1 { font-size: 16px; } .brand .sys .dept { letter-spacing: .08em; } }
   #login .box .cover .logo-full { height: 58px; width: auto; display: block; margin: 0 auto 14px; }
 
-  /* iOS Safari：日期/月份/時間欄位內建最小寬度會撐出框，強制回到 100% 並靠左 */
-  input[type=date], input[type=month], input[type=datetime-local] {
-    -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%;
-    min-height: 44px; text-align: left; }
-  input::-webkit-date-and-time-value { text-align: left; margin: 0; }
-  input[type=date]::-webkit-calendar-picker-indicator, input[type=month]::-webkit-calendar-picker-indicator { margin-left: auto; }
   .grid > * { min-width: 0; }
+  /* 日期欄位：自己畫顯示框，原生欄位透明疊在上面（iPhone Safari 原生日期欄會撐出框） */
+  .dwrap { position: relative; width: 100%; min-width: 0; }
+  .dwrap .dshow { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px;
+    padding: 9px 12px; border: 1px solid var(--paper-border); border-radius: 10px; background: #fff; color: var(--ink);
+    white-space: nowrap; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+  .dwrap .dshow .txt { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .dwrap .dshow .txt.empty { color: #A59E90; font-weight: 400; }
+  .dwrap .dshow svg { width: 18px; height: 18px; color: var(--green); flex: none; }
+  .dwrap input { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; min-width: 0 !important;
+    opacity: 0; margin: 0; padding: 0 !important; border: 0 !important; cursor: pointer; -webkit-appearance: none; appearance: none; font-size: 16px; }
+  .dwrap:focus-within .dshow { border-color: var(--green-2); box-shadow: 0 0 0 3px rgba(33,78,64,.14); }
+  /* 警語 */
+  .notice { max-width: 1040px; margin: 8px auto 0; padding: 12px 16px; display: flex; gap: 10px; align-items: flex-start;
+    font-size: 12.5px; line-height: 1.7; color: #5A4A2E; background: linear-gradient(180deg, #FEF9E7, #FCF3CF); border: 1px solid #E6D598; border-radius: 12px; }
+  .notice svg { width: 18px; height: 18px; color: var(--wine); flex: none; margin-top: 2px; }
+  .notice b { color: var(--wine); }
+  #login .notice { max-width: 400px; margin: 16px auto 0; background: rgba(0,0,0,.22); border-color: rgba(244,197,106,.35); color: #F1E7D2; }
+  #login .notice b { color: #F4C56A; }
+  #login .notice svg { color: #F4C56A; }
+  #login { flex-direction: column; }
 </style>
 </head>
 <body>
@@ -237,6 +251,7 @@
       <button class="btn btn-primary" style="width:100%;margin-top:16px;padding:12px" id="login-btn">驗證並翻開交班本</button>
     </div>
   </form>
+  <div class="notice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><div><b>機密資料・請勿外流</b>　本系統由佳里奇美醫院護理部 <b>林紫姍護理師</b> 發想並設計製作。系統內含醫院營運及病人相關資料，僅供本院護理業務使用，請勿轉發、截圖外傳或重製。</div></div>
 </section>
 
 <!-- ============================ 主畫面 ============================ -->
@@ -480,6 +495,7 @@
         </div>
       </div>
     </section>
+    <div class="notice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><div><b>機密資料・請勿外流</b>　本系統由佳里奇美醫院護理部 <b>林紫姍護理師</b> 發想並設計製作。系統內含醫院營運及病人相關資料，僅供本院護理業務使用，請勿轉發、截圖外傳或重製。</div></div>
   </main>
 
   <!-- 交班單儲存列 -->
@@ -1205,7 +1221,38 @@ function copyShare() {
 }
 
 // ============================== 初始化 ==============================
+
+// ---------- 日期欄位顯示框（解決 iPhone 撐出框） ----------
+const CAL_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>';
+function formatPickerValue(type, v) {
+  if (!v) return '';
+  if (type === 'month') { const [y, m] = v.split('-'); return `${y} 年 ${Number(m)} 月`; }
+  if (type === 'date') { const d = new Date(v + 'T00:00:00'); return `${v.replace(/-/g, '/')}（${WEEK[d.getDay()]}）`; }
+  return v.replace('T', '　').replace(/-/g, '/');
+}
+function enhanceDateInputs() {
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  document.querySelectorAll('input[type=date], input[type=month], input[type=datetime-local]').forEach(el => {
+    if (el.parentElement.classList.contains('dwrap')) return;
+    const wrap = document.createElement('div'); wrap.className = 'dwrap';
+    if (el.style.maxWidth) { wrap.style.maxWidth = el.style.maxWidth; el.style.maxWidth = ''; }
+    const show = document.createElement('div'); show.className = 'dshow';
+    show.innerHTML = `<span class="txt"></span>${CAL_SVG}`;
+    el.parentNode.insertBefore(wrap, el); wrap.appendChild(show); wrap.appendChild(el);
+    const txt = show.querySelector('.txt');
+    const placeholder = el.type === 'month' ? '選擇月份' : el.type === 'date' ? '選擇日期' : '選擇日期時間';
+    const update = () => { const v = desc.get.call(el); txt.textContent = formatPickerValue(el.type, v) || placeholder; txt.classList.toggle('empty', !v); };
+    // 程式改值時也同步顯示
+    Object.defineProperty(el, 'value', { configurable: true, get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); update(); } });
+    el.addEventListener('input', update); el.addEventListener('change', update);
+    // 電腦版：點整格就打開選單
+    el.addEventListener('click', () => { try { el.showPicker && el.showPicker(); } catch (e) {} });
+    update();
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  enhanceDateInputs();
   const q = new URLSearchParams(location.search).get('api');
   if (q && /^https:\/\/script\.google\.com\//.test(q)) {
     localStorage.setItem(LS_API, q);
