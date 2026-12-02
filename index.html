@@ -12,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
   <!-- SheetJS (XLSX) for real Excel export with formulas -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- ExcelJS：匯出看護比時還原原表的字型、框線、欄寬與數字格式 -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
@@ -635,7 +637,7 @@
               <h2 class="font-serif font-bold text-lg text-leather-burgundy">《同心看護中心照護人力比監測表》一鍵匯出（含動態公式與核決簽核欄）</h2>
             </div>
             <p class="text-xs text-slate-600 mt-1">
-              完全對齊醫院核決格式（B2 佳里奇美醫院表頭、自動計算該月天數與星期、寫入 <code>=D8+E8</code> / <code>=H8/I8</code> / <code>=AVERAGE(...)</code> 真實 Excel 公式及院長核決簽核欄）。
+              數字自動取自每天「大夜班」交班單的看護比欄位，匯出格式與《2026年看護比.xlsx》相同（字型、框線、公式、簽核欄）。紅色列表示那天還沒登錄，點「補登」可直接開交班單。
             </p>
           </div>
 
@@ -643,27 +645,14 @@
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">匯出年份</label>
               <select id="ratio-exp-year" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-mono text-xs font-bold text-leather-green">
-                <option value="2026" selected>2026 年</option>
-                <option value="2025">2025 年</option>
-                <option value="2027">2027 年</option>
+                <!-- 由 JS 依今天日期產生 -->
               </select>
             </div>
 
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">選擇月份</label>
               <select id="ratio-exp-month" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-mono text-xs font-bold text-leather-green">
-                <option value="12" selected>12 月份 (含內建範例數據)</option>
-                <option value="1">01 月份</option>
-                <option value="2">02 月份</option>
-                <option value="3">03 月份</option>
-                <option value="4">04 月份</option>
-                <option value="5">05 月份</option>
-                <option value="6">06 月份</option>
-                <option value="7">07 月份</option>
-                <option value="8">08 月份</option>
-                <option value="9">09 月份</option>
-                <option value="10">10 月份</option>
-                <option value="11">11 月份</option>
+                <!-- 由 JS 產生，預設上個月（每月初交報表最常用） -->
               </select>
             </div>
 
@@ -677,9 +666,9 @@
               <span>匯出全年 1–12 月總檔 (.xlsx)</span>
             </button>
 
-            <label class="cursor-pointer px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition" title="可直接選取《2026年看護比.xlsx》，系統會自動解析 202601–202611 各月每日機構、居家與照服員人數並匯入資料庫">
+            <label class="cursor-pointer px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition" title="選取《2026年看護比.xlsx》：只補交班本沒有看護比數字的日子，並寫回 Google Sheet；已有資料的日子不會被蓋掉">
               <i data-lucide="file-up" class="w-4 h-4"></i>
-              <span>匯入舊看護比 Excel (.xlsx)</span>
+              <span>用舊看護比 Excel 補缺漏</span>
               <input type="file" id="import-ratio-xlsx-input" accept=".xlsx,.xls" class="hidden" onchange="importLegacyRatioExcel(event)" />
             </label>
           </div>
@@ -688,9 +677,10 @@
         <!-- 線上即時預覽該月看護比監測表 -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-leather-green">預覽：所選月份已登錄之看護比數據（下載 Excel 後將自動補齊全月每日與平均公式）</span>
+            <span class="text-xs font-bold text-leather-green">預覽：每天的數字取自當天「大夜班」交班單的看護比欄位</span>
             <span id="ratio-preview-summary" class="font-mono text-xs text-leather-burgundy font-bold"></span>
           </div>
+          <div id="ratio-missing-alert" class="hidden text-xs bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3 py-2"></div>
           <div class="overflow-x-auto border border-paper-border rounded-xl bg-white">
             <table class="w-full text-center border-collapse text-xs font-mono">
               <thead>
@@ -701,6 +691,7 @@
                   <th colspan="2" class="py-1.5 px-2 border border-emerald-900 bg-emerald-900/40">病人來源分類 (夜班)</th>
                   <th colspan="3" class="py-1.5 px-2 border border-emerald-900 bg-amber-900/50">照護人力比 (白班)</th>
                   <th colspan="3" class="py-1.5 px-2 border border-emerald-900 bg-rose-950/60">照護人力比 (夜班)</th>
+                  <th rowspan="2" class="py-2 px-2 border border-emerald-900">來源交班單</th>
                 </tr>
                 <tr class="bg-paper-warm text-leather-green font-bold">
                   <th class="py-1.5 px-2 border border-paper-border">機構</th>
@@ -1019,8 +1010,26 @@ function apiVerifyAndLoad(passcode) {
     }
 
     // ==================== 初始化 ====================
+    // 本地日期 yyyy-MM-dd（toISOString 是 UTC，台灣早上 8 點前會變成前一天）
+    function localDateStr(d = new Date()) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function initRatioPeriodSelectors() {
+      const now = new Date();
+      const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1); // 預設上個月
+      const ySel = document.getElementById('ratio-exp-year');
+      const mSel = document.getElementById('ratio-exp-month');
+      const years = [];
+      for (let y = now.getFullYear() - 2; y <= now.getFullYear() + 1; y++) years.push(y);
+      ySel.innerHTML = years.map(y => `<option value="${y}" ${y === prev.getFullYear() ? 'selected' : ''}>${y} 年</option>`).join('');
+      mSel.innerHTML = Array.from({ length: 12 }, (_, i) => i + 1)
+        .map(m => `<option value="${m}" ${m === prev.getMonth() + 1 ? 'selected' : ''}>${String(m).padStart(2, '0')} 月份</option>`).join('');
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       if (typeof lucide !== 'undefined') lucide.createIcons();
+      initRatioPeriodSelectors();
 
       // 主導覽頁籤切換
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
@@ -1124,8 +1133,7 @@ function apiVerifyAndLoad(passcode) {
       document.getElementById('editor-id-label').textContent = 'NEW-PAGE';
       document.getElementById('btn-cancel-edit').classList.add('hidden');
 
-      const todayStr = new Date().toISOString().slice(0, 10);
-      document.getElementById('inp-date').value = todayStr;
+      document.getElementById('inp-date').value = localDateStr();
       document.getElementById('inp-shift').value = '大夜班';
       document.getElementById('inp-supervisor').value = '';
 
@@ -1223,8 +1231,20 @@ function apiVerifyAndLoad(passcode) {
       };
     }
 
+    // 日期正規化：接受 2026/11/1、2026-11-01，以及舊後端傳來的 UTC ISO 字串（轉回台灣日期）
+    function normalizeDate(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/T\d{2}:\d{2}/.test(s) && /Z$|[+-]\d{2}:?\d{2}$/.test(s)) {
+        const d = new Date(s);
+        if (!isNaN(d)) return localDateStr(d);
+      }
+      const m = s.match(/(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})/);
+      return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : s.slice(0, 10);
+    }
+
     function parseChineseHandoverRow(row) {
-      const rawDate = String(row['交班日期'] || '').slice(0, 10).replace(/\//g, '-');
+      const rawDate = normalizeDate(row['交班日期']);
       const wardKeys = ['3A大夜病人數', '5A大夜病人數', '6A大夜病人數', '7A大夜病人數', '7B大夜病人數', 'RCW大夜病人數', '2AI大夜病人數', '6AICU大夜病人數', '6A防疫AB區收治'];
       const wards = {};
       wardKeys.forEach(k => {
@@ -1256,7 +1276,7 @@ function apiVerifyAndLoad(passcode) {
         staffCare: String(row['員工特殊事件_員工關懷'] || ''),
         otherNotes: String(row['其他與建議'] || ''),
         followupResult: String(row['處理方式及結果'] || ''),
-        followupDate: String(row['追蹤日期'] || '').slice(0, 10).replace(/\//g, '-')
+        followupDate: normalizeDate(row['追蹤日期'])
       };
     }
 
@@ -1508,49 +1528,98 @@ function apiVerifyAndLoad(passcode) {
       `).join('');
     }
 
-    // ==================== 看護比報表預覽與 Excel 匯出/匯入 ====================
+    // ==================== 看護比報表：從交班本取數、預覽、匯出、補缺漏 ====================
+    const RATIO_FIELDS = ['careInstDay', 'careHomeDay', 'careInstNight', 'careHomeNight', 'attDay', 'attNight'];
+
+    function hasRatioData(rec) {
+      return !!rec && RATIO_FIELDS.some(k => Number(rec[k]) > 0);
+    }
+
+    // 每一天挑一張交班單當看護比來源：
+    // 1) 有看護比數字的優先（表單預設值是 0，空白的白班/小夜單不算）
+    // 2) 大夜班優先　3) 最後更新的優先
+    function pickRatioRecordForDate(dateStr) {
+      const candidates = state.handoverLogs.filter(r => r.date === dateStr && hasRatioData(r));
+      if (candidates.length === 0) return null;
+      candidates.sort((a, b) => {
+        const na = a.shift === '大夜班' ? 1 : 0;
+        const nb = b.shift === '大夜班' ? 1 : 0;
+        if (na !== nb) return nb - na;
+        return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+      });
+      return candidates[0];
+    }
+
     function getMonthDailyCareData(year, month) {
       const daysInMonth = new Date(year, month, 0).getDate();
       const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
-      const prefix = `${year}-${String(month).padStart(2, '0')}-`;
-      const dayMap = {};
-      state.handoverLogs.forEach(r => {
-        if (r.date && r.date.startsWith(prefix)) {
-          const d = parseInt(r.date.slice(8, 10), 10);
-          if (!dayMap[d] || r.shift === '大夜班') dayMap[d] = r;
-        }
-      });
-
       const rows = [];
       for (let d = 1; d <= daysInMonth; d++) {
-        const dt = new Date(year, month - 1, d);
-        const rec = dayMap[d] || {};
+        const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const rec = pickRatioRecordForDate(dateStr);
         rows.push({
           day: d,
-          weekday: weekdays[dt.getDay()],
-          instD: rec.careInstDay ?? '',
-          homeD: rec.careHomeDay ?? '',
-          instN: rec.careInstNight ?? '',
-          homeN: rec.careHomeNight ?? '',
-          attD: rec.attDay ?? '',
-          attN: rec.attNight ?? ''
+          dateStr,
+          weekday: weekdays[new Date(year, month - 1, d).getDay()],
+          rec,
+          instD: rec ? Number(rec.careInstDay) || 0 : '',
+          homeD: rec ? Number(rec.careHomeDay) || 0 : '',
+          instN: rec ? Number(rec.careInstNight) || 0 : '',
+          homeN: rec ? Number(rec.careHomeNight) || 0 : '',
+          attD: rec ? Number(rec.attDay) || 0 : '',
+          attN: rec ? Number(rec.attNight) || 0 : ''
         });
       }
       return rows;
     }
 
+    function getSelectedRatioPeriod() {
+      return {
+        year: Number(document.getElementById('ratio-exp-year').value),
+        month: Number(document.getElementById('ratio-exp-month').value)
+      };
+    }
+
+    function isFutureDate(dateStr) {
+      return dateStr > localDateStr();
+    }
+
     function renderRatioPreviewTable() {
-      const year = Number(document.getElementById('ratio-exp-year').value);
-      const month = Number(document.getElementById('ratio-exp-month').value);
+      const { year, month } = getSelectedRatioPeriod();
+      if (!year || !month) return;
       const rows = getMonthDailyCareData(year, month);
-      const validCount = rows.filter(r => r.instD !== '' || r.instN !== '').length;
-      document.getElementById('ratio-preview-summary').textContent = `${year}年${String(month).padStart(2, '0')}月（已登錄 ${validCount} / ${rows.length} 日）`;
+      const filled = rows.filter(r => r.rec).length;
+      const missing = rows.filter(r => !r.rec && !isFutureDate(r.dateStr));
+      document.getElementById('ratio-preview-summary').textContent =
+        `${year}年${String(month).padStart(2, '0')}月：已有 ${filled} / ${rows.length} 天`;
+
+      const alertEl = document.getElementById('ratio-missing-alert');
+      if (missing.length > 0) {
+        alertEl.innerHTML = `⚠️ 有 <strong>${missing.length}</strong> 天交班本沒有看護比數字：` +
+          missing.map(r => `<button type="button" class="underline font-bold mx-0.5" onclick="openHandoverForRatioDate('${r.dateStr}')">${r.day}日</button>`).join('、') +
+          `<br><span class="text-rose-700/80">點日期可直接補登；若是舊月份，也可以按上方「用舊看護比 Excel 補缺漏」。</span>`;
+        alertEl.classList.remove('hidden');
+      } else {
+        alertEl.classList.add('hidden');
+      }
 
       document.getElementById('ratio-preview-tbody').innerHTML = rows.map(r => {
-        const totD = (Number(r.instD) || 0) + (Number(r.homeD) || 0);
-        const totN = (Number(r.instN) || 0) + (Number(r.homeN) || 0);
-        const ratD = Number(r.attD) > 0 ? (totD / Number(r.attD)).toFixed(2) : '-';
-        const ratN = Number(r.attN) > 0 ? (totN / Number(r.attN)).toFixed(2) : '-';
+        const future = isFutureDate(r.dateStr);
+        if (!r.rec) {
+          return `
+            <tr class="${future ? 'text-slate-300' : 'bg-rose-50'}">
+              <td class="py-1.5 px-2 border border-paper-line font-bold">${r.day}</td>
+              <td class="py-1.5 px-2 border border-paper-line">${r.weekday}</td>
+              <td colspan="10" class="py-1.5 px-2 border border-paper-line text-left ${future ? '' : 'text-rose-700 font-bold'}">${future ? '' : '尚未登錄看護比'}</td>
+              <td class="py-1.5 px-2 border border-paper-line">
+                ${future ? '' : `<button type="button" onclick="openHandoverForRatioDate('${r.dateStr}')" class="px-2 py-0.5 rounded bg-leather-burgundy text-white text-[11px] font-bold">補登</button>`}
+              </td>
+            </tr>`;
+        }
+        const totD = r.instD + r.homeD;
+        const totN = r.instN + r.homeN;
+        const ratD = r.attD > 0 ? (totD / r.attD).toFixed(1) : '-';
+        const ratN = r.attN > 0 ? (totN / r.attN).toFixed(1) : '-';
         return `
           <tr>
             <td class="py-1.5 px-2 border border-paper-line font-bold">${r.day}</td>
@@ -1559,88 +1628,192 @@ function apiVerifyAndLoad(passcode) {
             <td class="py-1.5 px-2 border border-paper-line">${r.homeD}</td>
             <td class="py-1.5 px-2 border border-paper-line">${r.instN}</td>
             <td class="py-1.5 px-2 border border-paper-line">${r.homeN}</td>
-            <td class="py-1.5 px-2 border border-paper-line">${r.instD !== '' ? totD : ''}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${totD}</td>
             <td class="py-1.5 px-2 border border-paper-line">${r.attD}</td>
             <td class="py-1.5 px-2 border border-paper-line font-bold text-leather-burgundy">${ratD}</td>
-            <td class="py-1.5 px-2 border border-paper-line">${r.instN !== '' ? totN : ''}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${totN}</td>
             <td class="py-1.5 px-2 border border-paper-line">${r.attN}</td>
             <td class="py-1.5 px-2 border border-paper-line font-bold text-leather-burgundy">${ratN}</td>
-          </tr>
-        `;
+            <td class="py-1.5 px-2 border border-paper-line text-[11px]">
+              <button type="button" onclick="openHandoverForRatioDate('${r.dateStr}')" class="text-leather-green hover:underline" title="開啟這張交班單修改">
+                ${escapeHtml(r.rec.shift)} ${escapeHtml(r.rec.supervisor || '')}
+              </button>
+            </td>
+          </tr>`;
       }).join('');
     }
 
-    function buildMonthRatioSheet(year, month) {
-      const rows = getMonthDailyCareData(year, month);
-      const aoa = [
-        [],
-        [null, '奇美醫療財團法人佳里奇美醫院'],
-        [null, '同心看護中心照護人力比監測表'],
-        [],
-        [null, `${year}年`, null, '病人來源分類', null, null, null, '照護人力比'],
-        [null, `${String(month).padStart(2, '0')}月份`, null, '白班', null, '夜班', null, '白班', null, null, '夜班'],
-        [null, '日期', '星期', '機構', '居家', '機構', '居家', '病人數', '看護人數', '看護比', '病人數', '看護人數', '看護比']
-      ];
-
-      rows.forEach((r, idx) => {
-        const excelRow = 8 + idx;
-        aoa.push([
-          null,
-          r.day,
-          r.weekday,
-          r.instD === '' ? null : Number(r.instD),
-          r.homeD === '' ? null : Number(r.homeD),
-          r.instN === '' ? null : Number(r.instN),
-          r.homeN === '' ? null : Number(r.homeN),
-          { f: `D${excelRow}+E${excelRow}` },
-          r.attD === '' ? null : Number(r.attD),
-          { f: `IFERROR(H${excelRow}/I${excelRow},0)` },
-          { f: `F${excelRow}+G${excelRow}` },
-          r.attN === '' ? null : Number(r.attN),
-          { f: `IFERROR(K${excelRow}/L${excelRow},0)` }
-        ]);
-      });
-
-      const lastDataRow = 7 + rows.length;
-      aoa.push([
-        null, '日平均', null,
-        { f: `AVERAGE(D8:D${lastDataRow})` },
-        { f: `AVERAGE(E8:E${lastDataRow})` },
-        { f: `AVERAGE(F8:F${lastDataRow})` },
-        { f: `AVERAGE(G8:G${lastDataRow})` },
-        { f: `AVERAGE(H8:H${lastDataRow})` },
-        { f: `AVERAGE(I8:I${lastDataRow})` },
-        { f: `AVERAGE(J8:J${lastDataRow})` },
-        { f: `AVERAGE(K8:K${lastDataRow})` },
-        { f: `AVERAGE(L8:L${lastDataRow})` },
-        { f: `AVERAGE(M8:M${lastDataRow})` }
-      ]);
-      aoa.push([]);
-      aoa.push([null, '督導：　　　　　　　護理部部長：　　　　　　　醫療副院長：　　　　　　　院長：依核決權責決行']);
-      return XLSX.utils.aoa_to_sheet(aoa);
+    // 從報表直接跳到交班本：有單就載入修改，沒有就開一張該日的大夜班新單
+    function openHandoverForRatioDate(dateStr) {
+      document.querySelector('.nav-tab-btn[data-tab="handover"]').click();
+      const rec = pickRatioRecordForDate(dateStr)
+        || state.handoverLogs.find(r => r.date === dateStr && r.shift === '大夜班');
+      if (rec) {
+        loadHandoverForEdit(rec.id);
+      } else {
+        prepareNewHandover();
+        document.getElementById('inp-date').value = dateStr;
+        document.getElementById('inp-shift').value = '大夜班';
+        document.getElementById('handover-editor-wrapper').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        notifyToast(`${dateStr} 還沒有大夜班交班單，已開新單，請填看護比後儲存`);
+      }
+      setTimeout(() => {
+        const el = document.getElementById('inp-care-inst-day');
+        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
+      }, 400);
     }
 
-    function exportNursingRatioExcel(mode) {
-      if (typeof XLSX === 'undefined') {
+    // ---------- 匯出：還原《2026年看護比.xlsx》原表格式 ----------
+    const RATIO_FONT = 'Calibri';
+    const THIN = { style: 'thin' };
+    const HAIR = { style: 'hair' };
+
+    function addRatioWorksheet(wb, year, month) {
+      const rows = getMonthDailyCareData(year, month);
+      const mm = String(month).padStart(2, '0');
+      const ws = wb.addWorksheet(`${year}${mm}`, {
+        pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true,
+          margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 } },
+        views: [{ showGridLines: false }]
+      });
+
+      const widths = { A: 3.625, B: 6.25, C: 13, D: 7.25, E: 6.375, F: 7.25, G: 6.375, H: 9.5, I: 8.125, J: 9, K: 9.5, L: 8.125, M: 9 };
+      Object.entries(widths).forEach(([col, w]) => { ws.getColumn(col).width = w; });
+      const heights = { 1: 9.95, 2: 25.15, 3: 25.15, 4: 22.5, 5: 21.95, 6: 30, 7: 28.5 };
+      Object.entries(heights).forEach(([r, h]) => { ws.getRow(Number(r)).height = h; });
+
+      const center = { horizontal: 'center', vertical: 'middle' };
+      const centerCont = { horizontal: 'centerContinuous', vertical: 'middle' };
+      const font = (sz, bold = false) => ({ name: RATIO_FONT, size: sz, bold });
+      const box = { top: THIN, left: THIN, bottom: THIN, right: THIN };
+
+      // 標題：B2:M2、B3:M3 跨欄置中（與原檔相同用 centerContinuous，不合併儲存格）
+      [[2, '奇美醫療財團法人佳里奇美醫院'], [3, '同心看護中心照護人力比監測表']].forEach(([r, text]) => {
+        for (let c = 2; c <= 13; c++) {
+          const cell = ws.getCell(r, c);
+          if (c === 2) cell.value = text;
+          cell.font = font(16);
+          cell.alignment = centerCont;
+        }
+      });
+
+      // 第 5–7 列表頭
+      const headerGroups = [
+        // [列, 起欄, 迄欄, 文字, 字級]
+        [5, 2, 3, `${year}年`, 14], [5, 4, 7, '病人來源分類', 12], [5, 8, 13, '照護人力比', 12],
+        [6, 2, 3, `${mm}月份`, 12], [6, 4, 5, '白班', 12], [6, 6, 7, '夜班', 12], [6, 8, 10, '白班', 12], [6, 11, 13, '夜班', 12]
+      ];
+      headerGroups.forEach(([r, c1, c2, text, sz]) => {
+        for (let c = c1; c <= c2; c++) {
+          const cell = ws.getCell(r, c);
+          if (c === c1) cell.value = text;
+          cell.font = font(sz);
+          cell.alignment = Object.assign({ wrapText: true }, centerCont);
+          cell.border = {
+            top: THIN, bottom: THIN,
+            left: c === c1 ? THIN : undefined,
+            right: c === c2 ? THIN : undefined
+          };
+        }
+      });
+      ['日期', '星期', '機構', '居家', '機構', '居家', '病人數', '看護\n人數', '看護比', '病人數', '看護\n人數', '看護比']
+        .forEach((text, i) => {
+          const cell = ws.getCell(7, i + 2);
+          cell.value = text;
+          cell.font = font(12);
+          cell.alignment = Object.assign({ wrapText: true }, center);
+          cell.border = box;
+        });
+
+      // 每日資料列（第 8 列起）
+      const ratioFmt = '#,##0.0_ ;[Red]\\-#,##0.0\\ ';
+      rows.forEach((r, idx) => {
+        const n = 8 + idx;
+        ws.getRow(n).height = 20.1;
+        const num = (v) => (v === '' ? null : Number(v));
+        const values = [
+          r.day, r.weekday, num(r.instD), num(r.homeD), num(r.instN), num(r.homeN),
+          { formula: `IF(COUNT(D${n}:E${n})=0,"",D${n}+E${n})` }, num(r.attD), { formula: `IFERROR(H${n}/I${n},"")` },
+          { formula: `IF(COUNT(F${n}:G${n})=0,"",F${n}+G${n})` }, num(r.attN), { formula: `IFERROR(K${n}/L${n},"")` }
+        ];
+        values.forEach((v, i) => {
+          const col = i + 2;
+          const cell = ws.getCell(n, col);
+          cell.value = v;
+          cell.font = col === 3 ? { name: 'MS PGothic', size: 10 } : font(12);
+          cell.alignment = { horizontal: (col === 8 || col === 10 || col === 11 || col === 13) ? 'right' : 'center', vertical: 'middle' };
+          if (col === 10 || col === 13) cell.numFmt = ratioFmt;
+          cell.border = {
+            top: HAIR, bottom: HAIR,
+            left: col === 2 ? THIN : HAIR,
+            right: col === 13 ? THIN : HAIR
+          };
+        });
+      });
+
+      // 日平均列
+      const last = 7 + rows.length;
+      const avgRow = last + 1;
+      ws.getRow(avgRow).height = 24;
+      for (let col = 2; col <= 13; col++) {
+        const cell = ws.getCell(avgRow, col);
+        const L = String.fromCharCode(64 + col);
+        if (col === 2) cell.value = '日平均';
+        else if (col >= 4) cell.value = { formula: `IFERROR(AVERAGE(${L}8:${L}${last}),"")` };
+        cell.font = font(col === 2 ? 12 : 14, col !== 2);
+        cell.alignment = { horizontal: col === 2 ? 'center' : 'right', vertical: 'middle' };
+        cell.numFmt = col >= 4 ? '0.0_);[Red]\\(0.0\\)' : 'General';
+        cell.border = { top: THIN, bottom: THIN, left: col === 2 ? THIN : HAIR, right: col === 13 ? THIN : HAIR };
+      }
+
+      // 簽核列（空一列）
+      const sign = ws.getCell(avgRow + 2, 2);
+      sign.value = '督導：             　           護理部部長：         　         　 醫療副院長：                             院長：依核決權責決行 ';
+      sign.font = font(12);
+      sign.alignment = { horizontal: 'left', vertical: 'middle' };
+
+      ws.pageSetup.printArea = `A1:M${avgRow + 2}`;
+      return rows;
+    }
+
+    async function downloadWorkbook(wb, filename) {
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+
+    async function exportNursingRatioExcel(mode) {
+      if (typeof ExcelJS === 'undefined') {
         notifyToast('Excel 元件尚未載入完成，請稍候再試');
         return;
       }
-      const year = Number(document.getElementById('ratio-exp-year').value);
-      const month = Number(document.getElementById('ratio-exp-month').value);
-      const wb = XLSX.utils.book_new();
+      const { year, month } = getSelectedRatioPeriod();
+      const months = mode === 'fullYear' ? Array.from({ length: 12 }, (_, i) => i + 1) : [month];
 
-      if (mode === 'fullYear') {
-        for (let m = 1; m <= 12; m++) {
-          const ws = buildMonthRatioSheet(year, m);
-          XLSX.utils.book_append_sheet(wb, ws, `${year}${String(m).padStart(2, '0')}`);
-        }
-        XLSX.writeFile(wb, `${year}年同心看護中心照護人力比監測表_全年.xlsx`);
-      } else {
-        const ws = buildMonthRatioSheet(year, month);
-        XLSX.utils.book_append_sheet(wb, ws, `${year}${String(month).padStart(2, '0')}`);
-        XLSX.writeFile(wb, `${year}年${String(month).padStart(2, '0')}月_同心看護中心照護人力比監測表.xlsx`);
+      // 匯出前檢查缺漏（不含未來日期）
+      const gaps = [];
+      months.forEach(m => {
+        const miss = getMonthDailyCareData(year, m).filter(r => !r.rec && !isFutureDate(r.dateStr));
+        if (miss.length) gaps.push(`${m}月：${miss.map(r => r.day).join('、')}日`);
+      });
+      if (gaps.length) {
+        const ok = confirm(`以下日期交班本還沒有看護比數字，匯出後這幾天會是空白：\n\n${gaps.join('\n')}\n\n仍要匯出嗎？`);
+        if (!ok) return;
       }
-      notifyToast('已匯出正式格式看護比監測表 (.xlsx)');
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = '佳里奇美醫院護理部';
+      months.forEach(m => addRatioWorksheet(wb, year, m));
+      const filename = mode === 'fullYear'
+        ? `${year}年看護比.xlsx`
+        : `${year}年${String(month).padStart(2, '0')}月_看護比.xlsx`;
+      await downloadWorkbook(wb, filename);
+      notifyToast('已匯出看護比監測表（原表格式）');
     }
 
     function exportGeneralLogbookExcel() {
@@ -1648,7 +1821,7 @@ function apiVerifyAndLoad(passcode) {
       const rows = state.handoverLogs.map(toChineseHandoverRow);
       const ws = XLSX.utils.json_to_sheet(rows);
       XLSX.utils.book_append_sheet(wb, ws, '交班日誌');
-      XLSX.writeFile(wb, `佳里奇美醫院_值護交班日誌總檔_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      XLSX.writeFile(wb, `佳里奇美醫院_值護交班日誌總檔_${localDateStr()}.xlsx`);
       notifyToast('已匯出值護交班日誌完整總檔');
     }
 
@@ -1657,61 +1830,131 @@ function apiVerifyAndLoad(passcode) {
       const rows = state.attendants.map(toChineseCaregiverRow);
       const ws = XLSX.utils.json_to_sheet(rows);
       XLSX.utils.book_append_sheet(wb, ws, '緊急照服員');
-      XLSX.writeFile(wb, `佳里奇美醫院_緊急照服員核銷名冊_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      XLSX.writeFile(wb, `佳里奇美醫院_緊急照服員核銷名冊_${localDateStr()}.xlsx`);
       notifyToast('已匯出緊急照服員名冊');
+    }
+
+    // ---------- 用舊《看護比.xlsx》補交班本缺漏 ----------
+    // 讀每個 yyyyMM 分頁：第 8 列起，B=日期、D/E=白班機構/居家、F/G=夜班機構/居家、I=白班看護人數、L=夜班看護人數
+    function parseLegacyRatioWorkbook(wb) {
+      const out = [];
+      parseLegacyRatioWorkbook.invalid = [];
+      wb.SheetNames.forEach(sname => {
+        if (!/^\d{6}$/.test(sname)) return;
+        const yr = Number(sname.slice(0, 4));
+        const mo = Number(sname.slice(4, 6));
+        const ws = wb.Sheets[sname];
+        const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:M1');
+        const cellNum = (addr) => { const c = ws[addr]; return c && c.v !== '' && !isNaN(Number(c.v)) ? Number(c.v) : null; };
+        const maxDay = new Date(yr, mo, 0).getDate();
+        for (let r = 7; r <= range.e.r; r++) {
+          const n = r + 1;
+          const day = cellNum(`B${n}`);
+          if (!(day >= 1 && day <= 31)) continue;
+          if (day > maxDay) { parseLegacyRatioWorkbook.invalid.push(`${mo}/${day}`); continue; } // 例：9月31日
+          const vals = {
+            careInstDay: cellNum(`D${n}`), careHomeDay: cellNum(`E${n}`),
+            careInstNight: cellNum(`F${n}`), careHomeNight: cellNum(`G${n}`),
+            attDay: cellNum(`I${n}`), attNight: cellNum(`L${n}`)
+          };
+          if (!RATIO_FIELDS.some(k => vals[k] > 0)) continue;
+          RATIO_FIELDS.forEach(k => { vals[k] = vals[k] || 0; });
+          out.push(Object.assign({ date: `${yr}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}` }, vals));
+        }
+      });
+      return out;
     }
 
     function importLegacyRatioExcel(event) {
       const file = event.target.files && event.target.files[0];
+      event.target.value = ''; // 讓同一個檔案可以再選一次
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = async (ev) => {
+        let parsed;
         try {
-          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
-          let importedCount = 0;
-          wb.SheetNames.forEach(sname => {
-            if (/^\d{6}$/.test(sname)) {
-              const yr = Number(sname.slice(0, 4));
-              const mo = Number(sname.slice(4, 6));
-              const ws = wb.Sheets[sname];
-              const aoa = XLSX.utils.sheet_to_json(ws, { header: 1 });
-              for (let r = 7; r < aoa.length; r++) {
-                const row = aoa[r] || [];
-                const day = Number(row[1]);
-                if (day >= 1 && day <= 31) {
-                  const dateStr = `${yr}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                  const id = `CARE-${yr}${String(mo).padStart(2, '0')}${String(day).padStart(2, '0')}`;
-                  const existing = state.handoverLogs.find(x => x.date === dateStr && x.shift === '大夜班');
-                  const target = existing || {
-                    id,
-                    updatedAt: new Date().toLocaleString('zh-TW', { hour12: false }),
-                    date: dateStr,
-                    shift: '大夜班',
-                    supervisor: '',
-                    wards: {},
-                    totalNightPatients: 0
-                  };
-                  target.careInstDay = Number(row[3]) || 0;
-                  target.careHomeDay = Number(row[4]) || 0;
-                  target.careInstNight = Number(row[5]) || 0;
-                  target.careHomeNight = Number(row[6]) || 0;
-                  target.attDay = Number(row[8]) || 0;
-                  target.attNight = Number(row[11]) || 0;
-                  if (!existing) state.handoverLogs.push(target);
-                  importedCount++;
-                }
-              }
-            }
-          });
-          saveState();
-          renderHandoverHistory();
-          renderRatioPreviewTable();
-          notifyToast(`成功解析並匯入 ${importedCount} 筆每日看護比數據！`);
+          parsed = parseLegacyRatioWorkbook(XLSX.read(new Uint8Array(ev.target.result), { type: 'array' }));
         } catch (err) {
-          notifyToast('解析舊 Excel 失敗，請確認檔案格式正確');
+          notifyToast('讀取 Excel 失敗，請確認是《看護比.xlsx》原檔');
+          return;
         }
+        if (parsed.length === 0) {
+          notifyToast('檔案裡找不到 yyyyMM 分頁的每日看護比資料');
+          return;
+        }
+
+        const toFill = [];   // 交班本沒有數字 → 補上
+        const differ = [];   // 交班本已有但數字不同 → 只列出不覆寫
+        parsed.forEach(p => {
+          const existing = pickRatioRecordForDate(p.date);
+          if (!existing) toFill.push(p);
+          else if (RATIO_FIELDS.some(k => Number(existing[k]) !== p[k])) differ.push(p.date);
+        });
+
+        const months = [...new Set(parsed.map(p => p.date.slice(0, 7)))].sort();
+        let msg = `檔案內共 ${parsed.length} 天（${months[0]} ～ ${months[months.length - 1]}）\n\n` +
+          `• 交班本缺看護比、將補上：${toFill.length} 天\n` +
+          `• 交班本已有、且數字一致：${parsed.length - toFill.length - differ.length} 天\n` +
+          `• 交班本已有、但數字不同：${differ.length} 天（以交班本為準，不會覆寫）`;
+        if (differ.length) msg += `\n   ${differ.slice(0, 15).join('、')}${differ.length > 15 ? ' …' : ''}`;
+        const invalid = parseLegacyRatioWorkbook.invalid;
+        if (invalid.length) msg += `\n• 不存在的日期已略過：${invalid.join('、')}（原檔多一列，請順便修正）`;
+        if (toFill.length === 0) { alert(msg + '\n\n沒有需要補的日期。'); return; }
+        if (!confirm(msg + '\n\n確定補上並寫回 Google Sheet？')) return;
+
+        const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+        const changed = [];
+        toFill.forEach(p => {
+          // 有當天大夜班單（只是沒填看護比）就填進去；沒有就建一張只含看護比的大夜班單
+          let target = state.handoverLogs.find(r => r.date === p.date && r.shift === '大夜班');
+          if (!target) {
+            target = {
+              id: `CARE-${p.date.replace(/-/g, '')}`,
+              date: p.date, shift: '大夜班', supervisor: '', wards: {}, totalNightPatients: 0,
+              otherNotes: '（由舊看護比 Excel 補登）'
+            };
+            state.handoverLogs.push(target);
+          }
+          RATIO_FIELDS.forEach(k => { target[k] = p[k]; });
+          target.updatedAt = nowStr;
+          changed.push(target);
+        });
+
+        saveState();
+        renderHandoverHistory();
+        renderRatioPreviewTable();
+        const res = await bulkSendHandover(changed);
+        notifyToast(res.ok
+          ? `已補上 ${changed.length} 天看護比並寫回 Google Sheet`
+          : `已補上 ${changed.length} 天（僅存在本機）：${res.message}`);
       };
       reader.readAsArrayBuffer(file);
+    }
+
+    // 批次寫回 Google Sheet（每次 200 筆）
+    async function bulkSendHandover(records) {
+      return bulkSend('bulk_upsert_handover', records.map(toChineseHandoverRow));
+    }
+
+    async function bulkSend(action, rows) {
+      const session = getActiveSession();
+      const url = localStorage.getItem(GS_WEBHOOK_KEY);
+      if (!session || !session.passcode) return { ok: false, message: '尚未登入' };
+      if (!url) return { ok: false, message: '尚未設定 Google Sheet 連線' };
+      try {
+        for (let i = 0; i < rows.length; i += 200) {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action, passcode: session.passcode, records: rows.slice(i, i + 200) })
+          });
+          const data = await res.json();
+          if (!data || !data.ok) return { ok: false, message: (data && data.message) || '寫入失敗' };
+        }
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, message: '連線失敗，請確認 Apps Script 已更新並重新部署' };
+      }
     }
 
     // ==================== 系統維護後台面板功能 ====================
@@ -1798,7 +2041,7 @@ function apiVerifyAndLoad(passcode) {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `佳里奇美_值護交班系統備份_${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `佳里奇美_值護交班系統備份_${localDateStr()}.json`;
       a.click();
     }
 
@@ -2160,13 +2403,9 @@ function apiVerifyAndLoad(passcode) {
         return;
       }
       notifyToast(`正在同步 ${state.handoverLogs.length} 筆交班與 ${state.attendants.length} 筆照服員紀錄...`);
-      for (const rec of state.handoverLogs) {
-        await sendPayloadToGoogleSheet({ action: 'upsert_handover', record: toChineseHandoverRow(rec) });
-      }
-      for (const att of state.attendants) {
-        await sendPayloadToGoogleSheet({ action: 'upsert_caregiver', record: toChineseCaregiverRow(att) });
-      }
-      notifyToast('全量同步指令已送出至 Google Sheet！');
+      const r1 = await bulkSend('bulk_upsert_handover', state.handoverLogs.map(toChineseHandoverRow));
+      const r2 = r1.ok ? await bulkSend('bulk_upsert_caregiver', state.attendants.map(toChineseCaregiverRow)) : r1;
+      notifyToast(r2.ok ? '全量同步完成！' : `同步失敗：${r2.message}`);
     }
   </script>
 </body>
