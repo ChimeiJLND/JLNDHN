@@ -1,0 +1,2173 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>佳里奇美醫院｜護理部值班護理長交班日誌系統</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & JetBrains Mono (搭配系統微軟正黑體優先) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <!-- SheetJS (XLSX) for real Excel export with formulas -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Microsoft JhengHei"', '"微軟正黑體"', '"Noto Sans TC"', 'sans-serif'],
+            serif: ['"Microsoft JhengHei"', '"微軟正黑體"', '"Noto Sans TC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', '"Microsoft JhengHei"', 'monospace'],
+          },
+          colors: {
+            leather: {
+              green: '#16382E',
+              greenLight: '#214E40',
+              burgundy: '#6B212C',
+              burgundyLight: '#882D3B',
+              gold: '#C69C53',
+            },
+            paper: {
+              bg: '#EFE9DD',
+              card: '#FDFBF7',
+              warm: '#F6F1E6',
+              border: '#D6CCB8',
+              line: '#E4DCCB',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body, button, input, select, textarea {
+      font-family: "Microsoft JhengHei", "微軟正黑體", "Noto Sans TC", sans-serif;
+    }
+
+    body {
+      background-color: #EFE9DD;
+      color: #111827;
+      font-size: 15px;
+      background-image:
+        radial-gradient(#D5CBB7 0.85px, transparent 0.85px),
+        linear-gradient(to bottom, rgba(214, 204, 184, 0.25) 1px, transparent 1px);
+      background-size: 22px 22px, 100% 32px;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* 實體精裝交班本頁面陰影與左側皮革裝訂脊線 */
+    .logbook-page {
+      background-color: #FDFBF7;
+      border: 1px solid #D6CCB8;
+      box-shadow:
+        0 4px 10px rgba(22, 56, 46, 0.06),
+        0 14px 28px -6px rgba(22, 56, 46, 0.09),
+        inset 5px 0 0 #16382E;
+    }
+
+    /* 酒紅皮革重點卡片 */
+    .logbook-page-burgundy {
+      background-color: #FDFBF7;
+      border: 1px solid #D6CCB8;
+      box-shadow:
+        0 4px 10px rgba(107, 33, 44, 0.06),
+        inset 5px 0 0 #6B212C;
+    }
+
+    /* 橫線筆記輸入框 */
+    .ruled-notes {
+      background-image: repeating-linear-gradient(
+        to bottom,
+        #FDFBF7 0px,
+        #FDFBF7 25px,
+        #E4DCCB 26px
+      );
+      line-height: 26px;
+      padding-top: 2px;
+    }
+
+    /* 醫療印章效果 */
+    .stamp-badge {
+      border: 2px solid currentColor;
+      border-radius: 5px;
+      padding: 1px 8px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      transform: rotate(-1.5deg);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 便條紙效果 */
+    .sticky-memo {
+      background: linear-gradient(180deg, #FEF9E7 0%, #FCF3CF 100%);
+      border: 1px solid #E6D598;
+      box-shadow: 2px 3px 8px rgba(0,0,0,0.06);
+    }
+
+    @keyframes pageTurn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-page {
+      animation: pageTurn 0.24s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 單一登入框（自動辨識雙密碼：值班密碼 / 管理員密碼） ==================== -->
+  <div id="login-gate-overlay" class="fixed inset-0 z-50 bg-leather-green/95 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md logbook-page rounded-2xl overflow-hidden shadow-2xl border-2 border-leather-gold">
+      <div class="bg-leather-green px-6 py-5 text-center border-b-2 border-leather-gold">
+        <div class="w-12 h-12 mx-auto mb-2.5 rounded-xl bg-leather-gold/20 border border-leather-gold/60 text-amber-300 flex items-center justify-center">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
+        </div>
+        <p class="font-serif text-xs tracking-widest text-amber-300 font-bold">奇美醫療財團法人佳里奇美醫院</p>
+        <h2 class="font-serif text-lg font-black text-white mt-0.5">護理部｜值班護理長交班日誌系統</h2>
+      </div>
+
+      <form id="login-gate-form" class="p-6 space-y-4 bg-paper-card">
+        <div class="p-3 rounded-xl bg-paper-warm border border-paper-border text-xs text-slate-700 leading-relaxed">
+          請輸入<strong>值班密碼</strong>或<strong>管理員密碼</strong>，系統將自動辨識權限並載入雲端試算表資料（單次登入記憶 <strong>12 小時</strong>，跨班自動登出）。
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-leather-green mb-1.5">通行密碼（值班 / 管理員共用登入框）</label>
+          <input type="password" id="gate-passcode-input" required autocomplete="current-password"
+            placeholder="請輸入密碼..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 font-mono text-sm font-bold text-leather-green focus:outline-none focus:border-leather-green" />
+        </div>
+
+        <p id="gate-error-msg" class="hidden text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg"></p>
+
+        <button type="submit" id="gate-submit-btn"
+          class="w-full py-2.5 rounded-xl bg-leather-green hover:bg-leather-greenLight text-amber-300 font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>驗證並進入交班日誌</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 頂部精裝皮革書眉導覽列 ==================== -->
+  <header class="sticky top-0 z-30 bg-leather-green text-amber-50 border-b-4 border-leather-gold shadow-lg">
+    <div class="max-w-[1460px] mx-auto px-4 sm:px-6 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <!-- 醫院識別與交班本標題 -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-leather-gold/20 border border-leather-gold/50 text-amber-300 flex items-center justify-center shadow-inner">
+            <i data-lucide="book-marked" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-serif text-xs tracking-widest text-amber-300 font-bold">奇美醫療財團法人佳里奇美醫院</span>
+              <span id="cloud-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-black/30 text-amber-200/90 border border-amber-400/30">
+                本機自動存檔模式
+              </span>
+              <span id="auth-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-950/60 text-amber-200 border border-amber-300/30">
+                尚未驗證密碼
+              </span>
+              <button type="button" onclick="logoutSession()" title="登出並鎖定畫面"
+                class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-leather-burgundy hover:bg-leather-burgundyLight text-amber-100 border border-amber-300/30 transition">
+                登出切換
+              </button>
+            </div>
+            <h1 class="font-serif text-lg sm:text-xl font-black text-white tracking-wide">護理部｜值班護理長交班日誌系統</h1>
+          </div>
+        </div>
+      </div>
+
+      <!-- 皮革書籤式主導覽分頁 (支援手機橫向觸控與自動換行) -->
+      <nav class="flex flex-wrap items-center gap-2" id="main-tabs">
+        <button data-tab="handover" class="nav-tab-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold bg-leather-gold text-leather-green shadow-xs flex items-center gap-1.5 transition">
+          <i data-lucide="pen-square" class="w-4 h-4"></i>
+          <span>值護交班本 (填寫/修改)</span>
+        </button>
+
+        <button data-tab="attendant" class="nav-tab-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-amber-50 hover:bg-leather-greenLight flex items-center gap-1.5 transition">
+          <i data-lucide="user-plus" class="w-4 h-4 text-amber-300"></i>
+          <span>緊急照服員登錄</span>
+          <span id="nav-att-count" class="font-mono text-xs px-1.5 rounded-full bg-leather-burgundy text-amber-100">0</span>
+        </button>
+
+        <button data-tab="export" class="nav-tab-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-amber-50 hover:bg-leather-greenLight flex items-center gap-1.5 transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-300"></i>
+          <span>報表與看護比 Excel 匯出</span>
+        </button>
+
+        <button id="nav-btn-admin" data-tab="admin" class="hidden nav-tab-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold text-amber-50 hover:bg-leather-burgundy flex items-center gap-1.5 border border-amber-400/25 transition">
+          <i data-lucide="settings-2" class="w-4 h-4 text-amber-300"></i>
+          <span>系統維護設定 (承辦人後台)</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== 主內容工作區 ==================== -->
+  <main class="flex-1 max-w-[1460px] w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ========================================================================= -->
+    <!-- 分頁 1：值護交班本 (左側歷史目錄可隨時載入修改 + 右側實體交班單與看護比試算) -->
+    <!-- ========================================================================= -->
+    <section id="panel-handover" class="tab-section space-y-6 animate-page">
+
+      <!-- 頂部功能與狀態橫幅 -->
+      <div class="bg-paper-card border border-paper-border rounded-xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-leather-burgundy text-amber-100 flex items-center justify-center shrink-0">
+            <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="font-bold text-base text-leather-green">三班值班護理長交班日誌（支援夜班填報、隨時修改覆寫、督導雲端同步）</h2>
+            <p class="text-xs sm:text-sm text-slate-700 mt-0.5">提示：點擊左側任意交班頁的「載入修改」，即可將該筆數值與記事帶回右側交班頁編修，儲存後直接覆寫不重複。</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filter-shift-select" class="px-3 py-2 rounded-lg bg-paper-warm border border-paper-border text-xs sm:text-sm font-bold text-leather-green focus:outline-none">
+            <option value="ALL">全部班別紀錄</option>
+            <option value="大夜班">僅看大夜班 (佔床與看護)</option>
+            <option value="小夜班">僅看小夜班</option>
+            <option value="白班">僅看白班</option>
+          </select>
+          <input type="text" id="filter-search-input" placeholder="搜尋日期或護理長..." class="px-3 py-2 rounded-lg bg-white border border-paper-border text-xs sm:text-sm text-slate-800 w-full sm:w-44 focus:outline-none" />
+          <button onclick="prepareNewHandover()" class="w-full sm:w-auto justify-center px-3.5 py-2 rounded-lg bg-leather-burgundy hover:bg-leather-burgundyLight text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-xs transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>翻開新交班頁</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 左右雙欄交班本 -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+        <!-- 左欄 (5/12)：交班本歷史目錄 -->
+        <div class="xl:col-span-5 space-y-4">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="font-serif font-bold text-sm text-leather-green flex items-center gap-1.5">
+              <i data-lucide="library" class="w-4 h-4 text-leather-burgundy"></i>
+              <span>交班本歷史目錄（依日期新至舊排列）</span>
+            </h3>
+            <span id="history-count-text" class="font-mono text-xs text-slate-500">共 4 筆</span>
+          </div>
+
+          <div id="handover-history-list" class="space-y-4">
+            <!-- JS 動態生成交班頁面卡片 -->
+          </div>
+        </div>
+
+        <!-- 右欄 (7/12)：實體交班本填寫 / 編修工作頁 -->
+        <div id="handover-editor-wrapper" class="xl:col-span-7 logbook-page rounded-2xl overflow-hidden">
+          <!-- 書頁頂部裝訂欄 -->
+          <div id="editor-banner" class="px-6 py-4 bg-leather-green text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-leather-gold">
+            <div class="flex items-center gap-2.5">
+              <span id="editor-mode-tag" class="px-2.5 py-0.5 rounded bg-leather-gold text-leather-green font-bold text-xs">新增交班頁</span>
+              <h3 id="editor-heading" class="font-serif font-bold text-base tracking-wide">值班護理長交班日誌登錄單</h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-cancel-edit" onclick="prepareNewHandover()" class="hidden px-3 py-1 rounded bg-leather-burgundy hover:bg-leather-burgundyLight text-xs text-amber-100 font-bold transition">
+                取消修改 / 切回新增
+              </button>
+              <span id="editor-id-label" class="font-mono text-xs text-amber-200/80">NEW-PAGE</span>
+            </div>
+          </div>
+
+          <form id="handover-entry-form" class="p-5 sm:p-6 space-y-6">
+            <input type="hidden" id="form-record-id" value="" />
+
+            <!-- 一、基本值班簽章 -->
+            <div class="p-4 rounded-xl bg-paper-warm border border-paper-border space-y-3">
+              <div class="flex items-center justify-between border-b border-paper-line pb-2">
+                <span class="font-serif font-bold text-sm text-leather-green flex items-center gap-1.5">
+                  <i data-lucide="calendar-check" class="w-4 h-4 text-leather-burgundy"></i>
+                  一、值班日期、班別與護理長簽章
+                </span>
+                <span class="text-[11px] text-slate-500">名單可於「系統維護設定」增減</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">值班日期 <span class="text-rose-600">*</span></label>
+                  <input type="date" id="inp-date" required class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 font-mono text-sm font-semibold text-leather-green focus:outline-none focus:border-leather-green" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">班別選擇 <span class="text-rose-600">*</span></label>
+                  <select id="inp-shift" required class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-leather-green focus:outline-none focus:border-leather-green">
+                    <option value="大夜班" selected>大夜班 (00:00–08:00)</option>
+                    <option value="小夜班">小夜班 (16:00–24:00)</option>
+                    <option value="白班">白班 (08:00–16:00)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">值班護理長簽名 <span class="text-rose-600">*</span></label>
+                  <input type="text" id="inp-supervisor" required placeholder="請直接輸入值班護理長姓名..." class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold text-leather-green focus:outline-none focus:border-leather-green" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 二、各病房大夜佔床數與急診動態 (動態讀取維護單位) -->
+            <div class="p-4 rounded-xl bg-emerald-50/40 border border-emerald-800/20 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-800/15 pb-2">
+                <span class="font-serif font-bold text-sm text-leather-green flex items-center gap-1.5">
+                  <i data-lucide="bed-double" class="w-4 h-4 text-leather-green"></i>
+                  二、各病房大夜病人數與急診動態
+                </span>
+                <div class="flex items-center gap-2 bg-leather-green text-white px-3.5 py-1 rounded-lg shadow-xs">
+                  <span class="text-xs text-amber-300 font-semibold">全院大夜病人數 (自動加總)：</span>
+                  <span id="live-total-beds" class="font-mono text-base font-bold text-white">0</span>
+                  <span class="text-xs text-amber-100">人</span>
+                </div>
+              </div>
+
+              <!-- 動態病房格子容器 -->
+              <div>
+                <label class="block text-xs sm:text-sm font-bold text-slate-800 mb-2">各病房大夜病人數（病房單位可在「系統維護設定」新增或隱藏）</label>
+                <div id="dynamic-ward-inputs" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+                  <!-- JS 動態渲染維護清單中的所有啟用病房 -->
+                </div>
+              </div>
+
+              <!-- 急診 3 項核心指標 -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div class="bg-white p-2.5 rounded-lg border border-amber-300/80">
+                  <label class="block text-[11px] font-bold text-amber-900">ER就診人次</label>
+                  <input type="number" min="0" id="inp-er-visits" value="0" class="w-full mt-1 font-mono text-base font-bold text-amber-950 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2.5 rounded-lg border border-amber-300/80">
+                  <label class="block text-[11px] font-bold text-amber-900">ER留觀人次</label>
+                  <input type="number" min="0" id="inp-er-obs" value="0" class="w-full mt-1 font-mono text-base font-bold text-amber-950 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2.5 rounded-lg border border-rose-300">
+                  <label class="block text-[11px] font-bold text-rose-800">ER待床人數</label>
+                  <input type="number" min="0" id="inp-er-wait" value="0" class="w-full mt-1 font-mono text-base font-bold text-rose-700 focus:outline-none" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 三、同心看護中心照護人數與即時「看護比」試算 -->
+            <div class="p-4 rounded-xl bg-amber-50/60 border border-amber-300/70 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300/60 pb-2">
+                <span class="font-serif font-bold text-sm text-leather-burgundy flex items-center gap-1.5">
+                  <i data-lucide="users" class="w-4 h-4 text-leather-burgundy"></i>
+                  三、同心看護中心照護人數與即時「照護人力比」試算
+                </span>
+                <span class="text-[11px] text-amber-900 font-semibold">數值將自動帶入《同心看護中心照護人力比監測表》</span>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- 白班看護數值 -->
+                <div class="bg-white p-3.5 rounded-xl border border-paper-border space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-xs text-leather-green">【白班】病人來源與照服員人數</span>
+                    <span id="preview-ratio-day" class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
+                      0人 / 0人 = 1 : 0.00
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-2">
+                    <div>
+                      <label class="block text-[11px] text-slate-500">看護機構白班</label>
+                      <input type="number" min="0" id="inp-care-inst-day" value="0" class="care-ratio-input w-full mt-0.5 px-2 py-1 rounded border border-slate-300 font-mono text-sm font-bold text-leather-green" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] text-slate-500">看護居家白班</label>
+                      <input type="number" min="0" id="inp-care-home-day" value="0" class="care-ratio-input w-full mt-0.5 px-2 py-1 rounded border border-slate-300 font-mono text-sm font-bold text-leather-green" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-leather-burgundy">照服員白班</label>
+                      <input type="number" min="0" id="inp-att-day" value="0" class="care-ratio-input w-full mt-0.5 px-2 py-1 rounded border border-amber-400 bg-amber-50/40 font-mono text-sm font-bold text-leather-burgundy" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 夜班看護數值 -->
+                <div class="bg-white p-3.5 rounded-xl border border-paper-border space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-xs text-leather-green">【夜班】病人來源與照服員人數</span>
+                    <span id="preview-ratio-night" class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-sky-100 text-sky-900">
+                      0人 / 0人 = 1 : 0.00
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-2">
+                    <div>
+                      <label class="block text-[11px] text-slate-500">看護機構夜班</label>
+                      <input type="number" min="0" id="inp-care-inst-night" value="0" class="care-ratio-input w-full mt-0.5 px-2 py-1 rounded border border-slate-300 font-mono text-sm font-bold text-leather-green" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] text-slate-500">看護居家夜班</label>
+                      <input type="number" min="0" id="inp-care-home-night" value="0" class="care-ratio-input w-full mt-0.5 px-2 py-1 rounded border border-slate-300 font-mono text-sm font-bold text-leather-green" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-leather-burgundy">照服員夜班</label>
+                      <input type="number" min="0" id="inp-att-night" value="0" class="care-ratio-input w-full mt-0.5 px-2 py-1 rounded border border-amber-400 bg-amber-50/40 font-mono text-sm font-bold text-leather-burgundy" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 四、臨床交班記事區 (橫線筆記紙樣式) -->
+            <div class="space-y-4">
+              <div class="flex items-center justify-between border-b border-paper-line pb-2">
+                <span class="font-serif font-bold text-sm text-leather-green flex items-center gap-1.5">
+                  <i data-lucide="feather" class="w-4 h-4 text-leather-burgundy"></i>
+                  四、臨床交班事件紀錄（病人安全、人力支援與關懷）
+                </span>
+                <span class="text-[11px] text-slate-500">無特殊事件可維持預設「無」</span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-leather-green mb-1">1. 病人與家屬事件_特殊情況及處理</label>
+                  <textarea id="inp-pt-special" rows="3" placeholder="例：5A03-2 凌晨急診入院無家屬，已評估申請緊急照服員..." class="ruled-notes w-full px-3 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-leather-green"></textarea>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-rose-800 mb-1">2. 病人與家屬事件_異常</label>
+                  <textarea id="inp-pt-abnormal" rows="3" placeholder="無" class="ruled-notes w-full px-3 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-rose-600"></textarea>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-leather-green mb-1">3. 病人與家屬事件_特殊關照</label>
+                  <textarea id="inp-pt-care" rows="3" placeholder="無" class="ruled-notes w-full px-3 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-leather-green"></textarea>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-leather-green mb-1">4. 員工特殊事件_人力支援與運用</label>
+                  <textarea id="inp-staff-support" rows="3" placeholder="無" class="ruled-notes w-full px-3 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-leather-green"></textarea>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-leather-green mb-1">5. 員工特殊事件_員工關懷</label>
+                  <textarea id="inp-staff-care" rows="3" placeholder="無" class="ruled-notes w-full px-3 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-leather-green"></textarea>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-leather-green mb-1">6. 其他與建議</label>
+                  <textarea id="inp-other-notes" rows="3" placeholder="無" class="ruled-notes w-full px-3 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-leather-green"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- 五、督導後續追蹤與簽核 -->
+            <div class="p-4 rounded-xl bg-paper-warm border border-paper-border space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="font-serif font-bold text-xs text-leather-burgundy flex items-center gap-1.5">
+                  <i data-lucide="stamp" class="w-4 h-4"></i>
+                  五、處理方式及結果與追蹤日期（供隔日白班或督導補充修訂）
+                </span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">處理方式及結果</label>
+                  <input type="text" id="inp-followup-result" placeholder="例：白班已聯繫上家屬到院接手照護..." class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs text-slate-800" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">追蹤日期</label>
+                  <input type="date" id="inp-followup-date" class="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-300 font-mono text-xs" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 送出儲存列 -->
+            <div class="flex flex-col sm:flex-row items-center justify-end gap-3 pt-2">
+              <button type="button" onclick="prepareNewHandover()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-600 transition">
+                清空重填
+              </button>
+              <button type="submit" id="btn-save-handover" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-leather-green hover:bg-leather-greenLight text-amber-300 font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                <span>儲存交班紀錄並同步</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- 分頁 2：緊急照服員登錄 (便條紙公告原則 + 預設原因快速標籤 + 派案名冊) -->
+    <!-- ========================================================================= -->
+    <section id="panel-attendant" class="tab-section hidden space-y-6 animate-page">
+
+      <!-- 便條紙質感：急診與住院病房聘僱緊急照服員原則 (內容可於「系統維護設定」直接修改) -->
+      <div class="sticky-memo rounded-2xl p-5 relative">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-amber-400/50">
+          <div class="flex items-center gap-2 text-leather-burgundy font-serif font-bold text-base">
+            <i data-lucide="pin" class="w-4 h-4"></i>
+            <span>急診與住院病房聘僱「緊急照服員」原則與注意事項</span>
+          </div>
+          <span class="text-[11px] font-semibold text-amber-900 bg-white/70 px-2.5 py-0.5 rounded-full border border-amber-300">
+            公告內容可在「系統維護設定」修改
+          </span>
+        </div>
+        <div id="attendant-policy-display" class="text-xs text-slate-800 leading-relaxed whitespace-pre-line font-medium">
+          <!-- JS 動態渲染維護中的原則公告 -->
+        </div>
+      </div>
+
+      <!-- 緊急照服員登錄與修改表單 -->
+      <div class="logbook-page-burgundy rounded-2xl p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4 pb-3 border-b border-paper-line">
+          <h3 id="att-editor-title" class="font-serif font-bold text-base text-leather-burgundy flex items-center gap-2">
+            <i data-lucide="user-check" class="w-4 h-4"></i>
+            <span>新增 / 修改緊急照服員派案登錄</span>
+          </h3>
+          <button type="button" id="btn-cancel-att-edit" onclick="resetAttForm()" class="hidden text-xs font-bold text-rose-700 underline">
+            取消修改
+          </button>
+        </div>
+
+        <form id="attendant-entry-form" class="space-y-4">
+          <input type="hidden" id="att-record-id" value="" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">評估日期時間 <span class="text-rose-600">*</span></label>
+              <input type="text" id="att-inp-datetime" required placeholder="例：12/02 04:00" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 font-mono text-xs font-semibold text-leather-green" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">病人床號 <span class="text-rose-600">*</span></label>
+              <input type="text" id="att-inp-bed" required placeholder="例：5A03-2" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 font-mono text-xs font-bold text-leather-green" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">姓名病歷號 <span class="text-rose-600">*</span></label>
+              <input type="text" id="att-inp-patient" required placeholder="例：張O城 / 10075498" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs text-slate-800" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">聘請期間 <span class="text-rose-600">*</span></label>
+              <input type="text" id="att-inp-period" required placeholder="例：12/02 04:00~12/02 08:00" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 font-mono text-xs text-slate-800" />
+            </div>
+          </div>
+
+          <!-- 聘請原因 + 預設快速標籤 -->
+          <div class="bg-paper-warm p-3 rounded-xl border border-paper-border space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="text-xs font-bold text-slate-700">聘請原因 <span class="text-rose-600">*</span>（可直接點選下方預設標籤快速帶入）</label>
+              <div id="att-reason-chips" class="flex flex-wrap gap-1.5">
+                <!-- JS 動態生成維護中的原因標籤 -->
+              </div>
+            </div>
+            <input type="text" id="att-inp-reason" required placeholder="輸入或點擊上方標籤帶入聘請原因..." class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs text-slate-800" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">照服員姓名 <span class="text-rose-600">*</span></label>
+              <input type="text" id="att-inp-worker" required placeholder="例：曾金秀" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-800" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">費用方式 <span class="text-rose-600">*</span></label>
+              <select id="att-inp-fee" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-bold text-leather-green">
+                <!-- JS 動態載入維護中的費用方式 -->
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">評估人員分機 <span class="text-rose-600">*</span></label>
+              <input type="text" id="att-inp-evaluator" required value="黃湘雲/26-8201" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs text-slate-800" />
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-1">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-leather-burgundy hover:bg-leather-burgundyLight text-amber-100 text-xs font-bold flex items-center gap-2 shadow-sm transition">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>儲存緊急照服員紀錄</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 緊急照服員名冊表格 -->
+      <div class="logbook-page rounded-2xl overflow-hidden">
+        <div class="px-5 py-3.5 bg-leather-green text-white flex items-center justify-between">
+          <h3 class="font-serif font-bold text-sm">緊急照服員聘僱交班名冊（支援隨時修改與刪除）</h3>
+          <span class="font-mono text-xs text-amber-300">WORKSHEET: 緊急照服員</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-paper-warm border-b border-paper-border font-bold text-leather-green">
+                <th class="py-3 px-4">評估日期時間</th>
+                <th class="py-3 px-3">病人床號</th>
+                <th class="py-3 px-3">姓名病歷號</th>
+                <th class="py-3 px-3">聘請原因</th>
+                <th class="py-3 px-3">聘請期間</th>
+                <th class="py-3 px-3">照服員姓名</th>
+                <th class="py-3 px-3">費用方式</th>
+                <th class="py-3 px-3">評估人員分機</th>
+                <th class="py-3 px-4 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="attendant-list-tbody" class="divide-y divide-paper-line">
+              <!-- JS 動態渲染 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- 分頁 3：報表與《2026年看護比.xlsx》一鍵正式簽核 Excel 匯出 -->
+    <!-- ========================================================================= -->
+    <section id="panel-export" class="tab-section hidden space-y-6 animate-page">
+
+      <!-- 重点功能卡片：100% 還原《同心看護中心照護人力比監測表》匯出 -->
+      <div class="logbook-page-burgundy rounded-2xl p-6 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-paper-line pb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded bg-leather-burgundy text-amber-100 font-mono text-[11px] font-bold">OFFICIAL FORMAT</span>
+              <h2 class="font-serif font-bold text-lg text-leather-burgundy">《同心看護中心照護人力比監測表》一鍵匯出（含動態公式與核決簽核欄）</h2>
+            </div>
+            <p class="text-xs text-slate-600 mt-1">
+              完全對齊醫院核決格式（B2 佳里奇美醫院表頭、自動計算該月天數與星期、寫入 <code>=D8+E8</code> / <code>=H8/I8</code> / <code>=AVERAGE(...)</code> 真實 Excel 公式及院長核決簽核欄）。
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-end gap-3 bg-paper-warm p-3.5 rounded-xl border border-paper-border">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">匯出年份</label>
+              <select id="ratio-exp-year" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-mono text-xs font-bold text-leather-green">
+                <option value="2026" selected>2026 年</option>
+                <option value="2025">2025 年</option>
+                <option value="2027">2027 年</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">選擇月份</label>
+              <select id="ratio-exp-month" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-mono text-xs font-bold text-leather-green">
+                <option value="12" selected>12 月份 (含內建範例數據)</option>
+                <option value="1">01 月份</option>
+                <option value="2">02 月份</option>
+                <option value="3">03 月份</option>
+                <option value="4">04 月份</option>
+                <option value="5">05 月份</option>
+                <option value="6">06 月份</option>
+                <option value="7">07 月份</option>
+                <option value="8">08 月份</option>
+                <option value="9">09 月份</option>
+                <option value="10">10 月份</option>
+                <option value="11">11 月份</option>
+              </select>
+            </div>
+
+            <button onclick="exportNursingRatioExcel('single')" class="px-4 py-2 rounded-xl bg-leather-burgundy hover:bg-leather-burgundyLight text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-amber-300"></i>
+              <span>匯出單月看護比 (.xlsx)</span>
+            </button>
+
+            <button onclick="exportNursingRatioExcel('fullYear')" class="px-4 py-2 rounded-xl bg-leather-green hover:bg-leather-greenLight text-amber-200 text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="layers" class="w-4 h-4"></i>
+              <span>匯出全年 1–12 月總檔 (.xlsx)</span>
+            </button>
+
+            <label class="cursor-pointer px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition" title="可直接選取《2026年看護比.xlsx》，系統會自動解析 202601–202611 各月每日機構、居家與照服員人數並匯入資料庫">
+              <i data-lucide="file-up" class="w-4 h-4"></i>
+              <span>匯入舊看護比 Excel (.xlsx)</span>
+              <input type="file" id="import-ratio-xlsx-input" accept=".xlsx,.xls" class="hidden" onchange="importLegacyRatioExcel(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 線上即時預覽該月看護比監測表 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-leather-green">預覽：所選月份已登錄之看護比數據（下載 Excel 後將自動補齊全月每日與平均公式）</span>
+            <span id="ratio-preview-summary" class="font-mono text-xs text-leather-burgundy font-bold"></span>
+          </div>
+          <div class="overflow-x-auto border border-paper-border rounded-xl bg-white">
+            <table class="w-full text-center border-collapse text-xs font-mono">
+              <thead>
+                <tr class="bg-leather-green text-amber-50">
+                  <th rowspan="2" class="py-2 px-2 border border-emerald-900">日期</th>
+                  <th rowspan="2" class="py-2 px-2 border border-emerald-900">星期</th>
+                  <th colspan="2" class="py-1.5 px-2 border border-emerald-900 bg-emerald-900/60">病人來源分類 (白班)</th>
+                  <th colspan="2" class="py-1.5 px-2 border border-emerald-900 bg-emerald-900/40">病人來源分類 (夜班)</th>
+                  <th colspan="3" class="py-1.5 px-2 border border-emerald-900 bg-amber-900/50">照護人力比 (白班)</th>
+                  <th colspan="3" class="py-1.5 px-2 border border-emerald-900 bg-rose-950/60">照護人力比 (夜班)</th>
+                </tr>
+                <tr class="bg-paper-warm text-leather-green font-bold">
+                  <th class="py-1.5 px-2 border border-paper-border">機構</th>
+                  <th class="py-1.5 px-2 border border-paper-border">居家</th>
+                  <th class="py-1.5 px-2 border border-paper-border">機構</th>
+                  <th class="py-1.5 px-2 border border-paper-border">居家</th>
+                  <th class="py-1.5 px-2 border border-paper-border">病人數</th>
+                  <th class="py-1.5 px-2 border border-paper-border">看護人數</th>
+                  <th class="py-1.5 px-2 border border-paper-border text-leather-burgundy">看護比</th>
+                  <th class="py-1.5 px-2 border border-paper-border">病人數</th>
+                  <th class="py-1.5 px-2 border border-paper-border">看護人數</th>
+                  <th class="py-1.5 px-2 border border-paper-border text-leather-burgundy">看護比</th>
+                </tr>
+              </thead>
+              <tbody id="ratio-preview-tbody" class="divide-y divide-paper-line">
+                <!-- JS 動態渲染預覽列 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 其他常用報表匯出區 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="logbook-page rounded-2xl p-5 flex items-center justify-between gap-4">
+          <div>
+            <span class="px-2 py-0.5 rounded bg-leather-green text-amber-200 font-mono text-[10px] font-bold">FULL LOGBOOK XLSX</span>
+            <h3 class="font-serif font-bold text-base text-leather-green mt-1">值班護理長工作日誌完整總檔</h3>
+            <p class="text-xs text-slate-600 mt-1">匯出所有三班交班紀錄（含各病房大夜佔床數、ER 人次、交班事件與督導追蹤欄位）。</p>
+          </div>
+          <button onclick="exportGeneralLogbookExcel()" class="shrink-0 px-4 py-2.5 rounded-xl bg-leather-green hover:bg-leather-greenLight text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition">
+            <i data-lucide="download" class="w-4 h-4 text-amber-300"></i>
+            <span>匯出日誌總檔</span>
+          </button>
+        </div>
+
+        <div class="logbook-page rounded-2xl p-5 flex items-center justify-between gap-4">
+          <div>
+            <span class="px-2 py-0.5 rounded bg-amber-700 text-white font-mono text-[10px] font-bold">ATTENDANT XLSX</span>
+            <h3 class="font-serif font-bold text-base text-leather-green mt-1">緊急照服員聘僱核銷名冊</h3>
+            <p class="text-xs text-slate-600 mt-1">匯出緊急照服員派案明細（評估時間、床號、病歷號、同心照服員姓名與 1對1/1對多費用方式）。</p>
+          </div>
+          <button onclick="exportAttendantListExcel()" class="shrink-0 px-4 py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>匯出照服員名冊</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- 分頁 4：系統維護設定 (承辦人免寫程式後台：維護名單、病房、原因標籤、GS連線) -->
+    <!-- ========================================================================= -->
+    <section id="panel-admin" class="tab-section hidden space-y-6 animate-page">
+
+      <!-- 承辦人維護中心橫幅與 JSON 備份/還原 -->
+      <div class="bg-leather-green text-amber-50 rounded-2xl p-5 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b-4 border-leather-gold">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded bg-leather-gold text-leather-green font-bold text-xs">承辦人專屬維護中心</span>
+            <h2 class="font-serif font-bold text-lg text-white">免寫程式・網頁欄位與名單即時維護後台</h2>
+          </div>
+          <p class="text-xs text-amber-100/80 mt-1">
+            在此修改護理長名單、新增或隱藏統計病房、修改緊急照服員公告與原因標籤，儲存後全站表單與報表立即生效！
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportConfigJson()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-amber-300/40 text-amber-200 text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="download-cloud" class="w-4 h-4"></i>
+            <span>匯出設定與資料備份 (.json)</span>
+          </button>
+          <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-leather-gold hover:bg-amber-400 text-leather-green text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+            <span>匯入還原設定檔</span>
+            <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importConfigJson(event)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- 四大維護區塊網格 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- 維護區塊 A (6/12)：病房與大夜佔床統計單位維護 -->
+        <div class="lg:col-span-6 logbook-page rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-paper-line pb-2.5">
+            <h3 class="font-serif font-bold text-base text-leather-green flex items-center gap-2">
+              <i data-lucide="building-2" class="w-4 h-4 text-leather-burgundy"></i>
+              <span>1. 大夜佔床統計病房單位維護</span>
+            </h3>
+            <span class="text-[11px] text-slate-500">啟用之單位自動納入全院總人數加總</span>
+          </div>
+
+          <div class="flex gap-2">
+            <input type="text" id="new-ward-code" placeholder="單位代號 (如：8A)" class="w-32 px-3 py-2 rounded-lg bg-white border border-slate-300 font-mono text-xs font-bold" />
+            <input type="text" id="new-ward-label" placeholder="顯示名稱 (如：8A大夜病人數)" class="flex-1 px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs" />
+            <button type="button" onclick="addWardItem()" class="px-4 py-2 rounded-lg bg-leather-green hover:bg-leather-greenLight text-amber-200 text-xs font-bold shrink-0">
+              + 新增單位
+            </button>
+          </div>
+
+          <div id="admin-ward-list" class="max-h-64 overflow-y-auto divide-y divide-paper-line border border-paper-border rounded-xl bg-white">
+            <!-- JS 動態渲染病房單位管理列 -->
+          </div>
+        </div>
+
+        <!-- 維護區塊 B (6/12)：緊急照服員原則公告與預設原因標籤維護 -->
+        <div class="lg:col-span-6 logbook-page-burgundy rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-paper-line pb-2.5">
+            <h3 class="font-serif font-bold text-base text-leather-burgundy flex items-center gap-2">
+              <i data-lucide="file-edit" class="w-4 h-4"></i>
+              <span>2. 緊急照服員公告原則與原因標籤維護</span>
+            </h3>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">急診與住院病房聘僱緊急照服員原則（公告文字）</label>
+            <textarea id="admin-policy-textarea" rows="5" class="w-full p-3 rounded-xl bg-white border border-slate-300 text-xs text-slate-800 leading-relaxed"></textarea>
+            <div class="flex justify-end mt-1.5">
+              <button type="button" onclick="saveAttendantPolicy()" class="px-3.5 py-1.5 rounded-lg bg-leather-burgundy text-white text-xs font-bold">
+                更新公告原則文字
+              </button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-paper-line space-y-2">
+            <label class="block text-xs font-bold text-slate-700">常見聘請原因預設標籤（點擊可快速帶入表單）</label>
+            <div class="flex gap-2">
+              <input type="text" id="new-reason-tag" placeholder="輸入新原因標籤 (如：術後需密切觀察)" class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
+              <button type="button" onclick="addReasonTag()" class="px-3.5 py-1.5 rounded-lg bg-leather-green text-amber-200 text-xs font-bold">+ 新增標籤</button>
+            </div>
+            <div id="admin-reason-tags-list" class="flex flex-wrap gap-1.5 pt-1">
+              <!-- JS 動態渲染原因標籤 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 維護區塊 C (12/12)：Google Sheet 雲端同步、密碼驗證與中文欄位 Apps Script 程式碼 -->
+        <div class="lg:col-span-12 logbook-page rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-paper-line pb-2.5">
+            <h3 class="font-serif font-bold text-base text-leather-green flex items-center gap-2">
+              <i data-lucide="cloud-cog" class="w-4 h-4 text-sky-700"></i>
+              <span>3. Google Sheet 督導後台連線、密碼驗證與中文欄位 Apps Script</span>
+            </h3>
+            <span class="text-[11px] text-slate-500">密碼由 Apps Script 指令碼屬性 <code>HANDOVER_PASSCODE</code> 驗證</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div class="md:col-span-2">
+              <label class="block font-bold text-slate-700 mb-1">Google Apps Script 部署網址（GitHub Pages 必填；支援網址參數 <code>?api=網址</code> 自動綁定）</label>
+              <input type="url" id="admin-gs-url" placeholder="https://script.google.com/macros/s/您的部署ID/exec" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 font-mono text-xs" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">管理員 / 值班密碼（由 Apps Script 指令碼屬性驗證）</label>
+              <input type="password" id="admin-gs-passcode" placeholder="請輸入 Apps Script 設定之密碼" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 font-mono text-xs" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1 text-xs">
+            <button type="button" onclick="saveAndVerifyGsConnection()" class="px-4 py-2 rounded-lg bg-leather-green hover:bg-leather-greenLight text-amber-200 font-bold flex items-center gap-1.5">
+              <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+              <span>儲存網址並驗證密碼</span>
+            </button>
+            <button type="button" onclick="copyShareableGithubLink()" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold flex items-center gap-1.5" title="複製帶有 ?api= 部署網址的 GitHub 連結，護理長點開即自動綁定試算表">
+              <i data-lucide="link" class="w-3.5 h-3.5"></i>
+              <span>複製免設定值班專用網址</span>
+            </button>
+            <button type="button" onclick="pullFromGoogleSheet()" class="px-4 py-2 rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-bold flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>從 Google Sheet 讀取最新資料</span>
+            </button>
+            <button type="button" onclick="pushAllToGoogleSheet()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>立即全量同步至 Google Sheet</span>
+            </button>
+          </div>
+
+          <pre id="full-apps-script-box" class="p-3.5 bg-slate-900 text-emerald-300 font-mono text-[10.5px] leading-relaxed rounded-xl overflow-x-auto max-h-72">// 請將此段完整貼入 Apps Script 的「程式碼.gs」中（搭配 Index.html 使用）
+const SHEET_HANDOVER = '交班日誌';
+const SHEET_CAREGIVER = '緊急照服員';
+
+const HANDOVER_HEADERS = [
+  '紀錄編號', '更新時間', '交班日期', '班別', '值班護理長簽名',
+  '3A大夜病人數', '5A大夜病人數', '6A大夜病人數', '7A大夜病人數', '7B大夜病人數',
+  'RCW大夜病人數', '2AI大夜病人數', '6AICU大夜病人數', '全院大夜病人數',
+  'ER就診人次', 'ER留觀人次', 'ER待床人數',
+  '看護機構白班', '看護居家白班', '照服員白班',
+  '看護機構夜班', '看護居家夜班', '照服員夜班',
+  '6A防疫AB區收治',
+  '病人與家屬事件_特殊情況及處理', '病人與家屬事件_異常', '病人與家屬事件_特殊關照',
+  '員工特殊事件_人力支援與運用', '員工特殊事件_員工關懷',
+  '其他與建議', '處理方式及結果', '追蹤日期'
+];
+
+const CAREGIVER_HEADERS = [
+  '紀錄編號', '更新時間', '評估日期時間', '病人床號', '姓名病歷號',
+  '聘請原因', '聘請期間', '照服員姓名', '費用方式', '評估人員分機'
+];
+
+function doGet(e) {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('佳里奇美醫院｜護理部值班護理長交班日誌系統')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function checkPasscode_(passcode) {
+  const props = PropertiesService.getScriptProperties();
+  const dutyCode = props.getProperty('HANDOVER_PASSCODE');
+  const adminCode = props.getProperty('ADMIN_PASSCODE');
+  if (!dutyCode && !adminCode) {
+    throw new Error('尚未在指令碼屬性設定 HANDOVER_PASSCODE 或 ADMIN_PASSCODE');
+  }
+  const input = String(passcode || '').trim();
+  if (adminCode && input === String(adminCode).trim()) {
+    return 'admin';
+  }
+  if (dutyCode && input === String(dutyCode).trim()) {
+    return 'duty';
+  }
+  throw new Error('密碼錯誤，請重新確認');
+}
+// ... existing code ... -->
+function apiVerifyAndLoad(passcode) {
+  const role = checkPasscode_(passcode);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const hSheet = getOrCreateSheet_(ss, SHEET_HANDOVER, HANDOVER_HEADERS);
+  const cSheet = getOrCreateSheet_(ss, SHEET_CAREGIVER, CAREGIVER_HEADERS);
+  return {
+    ok: true,
+    role: role,
+    handover: readRowsAsObjects_(hSheet, HANDOVER_HEADERS),
+    caregiver: readRowsAsObjects_(cSheet, CAREGIVER_HEADERS)
+  };
+}</pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-leather-green text-amber-200 border border-leather-gold shadow-xl text-xs font-bold flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-text">已儲存</span>
+  </div>
+
+  <script>
+    // ==================== 系統儲存鍵與預設資料結構 ====================
+    const APP_STORAGE_KEY = 'JIALI_CHIMEI_NURSING_LOGBOOK_V4';
+    const GS_WEBHOOK_KEY = 'JIALI_CHIMEI_GS_WEBHOOK_V4';
+    const AUTH_SESSION_KEY = 'JIALI_CHIMEI_AUTH_SESSION_V4';
+    const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 登入記憶時間：12 小時
+    // 若放到 GitHub Pages，可將預設 Apps Script /exec 網址填在下方引號中，全院電腦打開免貼網址
+    const DEFAULT_GS_WEBAPP_URL = '';
+
+    const DEFAULT_STATE = {
+      config: {
+        wards: [
+          { code: '3A大夜病人數', label: '3A大夜病人數', active: true },
+          { code: '5A大夜病人數', label: '5A大夜病人數', active: true },
+          { code: '6A大夜病人數', label: '6A大夜病人數', active: true },
+          { code: '7A大夜病人數', label: '7A大夜病人數', active: true },
+          { code: '7B大夜病人數', label: '7B大夜病人數', active: true },
+          { code: 'RCW大夜病人數', label: 'RCW大夜病人數', active: true },
+          { code: '2AI大夜病人數', label: '2AI大夜病人數', active: true },
+          { code: '6AICU大夜病人數', label: '6AICU大夜病人數', active: true },
+          { code: '6A防疫AB區收治', label: '6A防疫AB區收治', active: true }
+        ],
+        attendantPolicy: `1. 申請條件：病人突發狀況（意識改變、躁動、高風險跌倒或自拔管路疑慮）且家屬無法立即到院照護。\n2. 適用時段：非上班時間（小夜 16:00–24:00、大夜 00:00–08:00 及例假日），白班由單位護理長聯繫家屬或社工介入。\n3. 須完成事項：值班護理長評估核可 → 通知同心看護中心派員 → 登錄本系統交班 → 白班追蹤家屬到院接手與費用簽署。\n4. 照護優先次序：① 維護病人安全預防跌倒 → ② 向家屬說明收費標準（1對1 / 1對多） → ③ 協助家屬接替。`,
+        reasonTags: ['獨居', '無家屬', '高風險跌倒疑慮', '無法配合醫囑', '意識不清/躁動', '急診凌晨入院無家屬'],
+        feeOptions: ['1對1', '1對多', '醫院公費暫代']
+      },
+      handoverLogs: [],
+      attendants: []
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(APP_STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        const parsed = JSON.parse(raw);
+        return {
+          config: Object.assign({}, DEFAULT_STATE.config, parsed.config || {}),
+          handoverLogs: Array.isArray(parsed.handoverLogs) ? parsed.handoverLogs : [],
+          attendants: Array.isArray(parsed.attendants) ? parsed.attendants : []
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function notifyToast(msg) {
+      const box = document.getElementById('toast-box');
+      const text = document.getElementById('toast-text');
+      if (!box || !text) return;
+      text.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== 初始化 ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+
+      // 主導覽頁籤切換
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          document.querySelectorAll('.nav-tab-btn').forEach(b => {
+            b.classList.remove('bg-leather-gold', 'text-leather-green', 'font-bold');
+            b.classList.add('text-amber-50/90', 'font-medium');
+          });
+          btn.classList.add('bg-leather-gold', 'text-leather-green', 'font-bold');
+          btn.classList.remove('text-amber-50/90', 'font-medium');
+
+          document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+          const activeSec = document.getElementById(`panel-${target}`);
+          if (activeSec) activeSec.classList.remove('hidden');
+
+          if (target === 'export') renderRatioPreviewTable();
+          if (target === 'admin') renderAdminPanels();
+        });
+      });
+
+      // 篩選事件
+      document.getElementById('filter-shift-select').addEventListener('change', renderHandoverHistory);
+      document.getElementById('filter-search-input').addEventListener('input', renderHandoverHistory);
+      document.getElementById('ratio-exp-year').addEventListener('change', renderRatioPreviewTable);
+      document.getElementById('ratio-exp-month').addEventListener('change', renderRatioPreviewTable);
+
+      // 看護比即時試算綁定
+      document.querySelectorAll('.care-ratio-input').forEach(inp => {
+        inp.addEventListener('input', updateLiveCareRatioPreview);
+      });
+
+      // 表單送出綁定
+      document.getElementById('login-gate-form').addEventListener('submit', onLoginGateSubmit);
+      document.getElementById('handover-entry-form').addEventListener('submit', onSaveHandoverForm);
+      document.getElementById('attendant-entry-form').addEventListener('submit', onSaveAttendantForm);
+
+      // 渲染初始介面
+      renderDynamicWardInputs();
+      prepareNewHandover();
+      renderHandoverHistory();
+      renderAttendantSection();
+      renderAdminPanels();
+      initGsWebhookUI();
+    });
+
+    // ==================== 交班本動態病房與即時計算 ====================
+    function renderDynamicWardInputs(wardValues = {}) {
+      const container = document.getElementById('dynamic-ward-inputs');
+      const activeWards = state.config.wards.filter(w => w.active);
+      container.innerHTML = activeWards.map(w => {
+        const val = wardValues[w.code] !== undefined ? wardValues[w.code] : 0;
+        return `
+          <div class="bg-white p-2.5 rounded-lg border border-emerald-800/20">
+            <label class="block text-[11px] font-bold text-leather-green truncate" title="${escapeHtml(w.label)}">${escapeHtml(w.label)}</label>
+            <input type="number" min="0" data-ward-code="${escapeHtml(w.code)}" value="${val}"
+              class="ward-bed-input w-full mt-1 font-mono text-base font-bold text-leather-green focus:outline-none" />
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.ward-bed-input').forEach(inp => {
+        inp.addEventListener('input', recalculateTotalBeds);
+      });
+      recalculateTotalBeds();
+    }
+
+    function recalculateTotalBeds() {
+      let sum = 0;
+      document.querySelectorAll('.ward-bed-input').forEach(inp => {
+        const code = inp.getAttribute('data-ward-code');
+        if (code !== '6A防疫AB區收治') {
+          sum += Number(inp.value) || 0;
+        }
+      });
+      document.getElementById('live-total-beds').textContent = sum;
+      return sum;
+    }
+
+    function updateLiveCareRatioPreview() {
+      const instD = Number(document.getElementById('inp-care-inst-day').value) || 0;
+      const homeD = Number(document.getElementById('inp-care-home-day').value) || 0;
+      const attD = Number(document.getElementById('inp-att-day').value) || 0;
+      const totD = instD + homeD;
+      const ratioD = attD > 0 ? (totD / attD).toFixed(2) : '0.00';
+      document.getElementById('preview-ratio-day').textContent = `${totD}人 / ${attD}人 = 1 : ${ratioD}`;
+
+      const instN = Number(document.getElementById('inp-care-inst-night').value) || 0;
+      const homeN = Number(document.getElementById('inp-care-home-night').value) || 0;
+      const attN = Number(document.getElementById('inp-att-night').value) || 0;
+      const totN = instN + homeN;
+      const ratioN = attN > 0 ? (totN / attN).toFixed(2) : '0.00';
+      document.getElementById('preview-ratio-night').textContent = `${totN}人 / ${attN}人 = 1 : ${ratioN}`;
+    }
+
+    function prepareNewHandover() {
+      document.getElementById('form-record-id').value = '';
+      document.getElementById('editor-mode-tag').textContent = '新增交班頁';
+      document.getElementById('editor-mode-tag').className = 'px-2.5 py-0.5 rounded bg-leather-gold text-leather-green font-bold text-xs';
+      document.getElementById('editor-heading').textContent = '值班護理長交班日誌登錄單';
+      document.getElementById('editor-id-label').textContent = 'NEW-PAGE';
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      document.getElementById('inp-date').value = todayStr;
+      document.getElementById('inp-shift').value = '大夜班';
+      document.getElementById('inp-supervisor').value = '';
+
+      renderDynamicWardInputs({});
+      ['inp-er-visits', 'inp-er-obs', 'inp-er-wait',
+       'inp-care-inst-day', 'inp-care-home-day', 'inp-att-day',
+       'inp-care-inst-night', 'inp-care-home-night', 'inp-att-night'].forEach(id => {
+        document.getElementById(id).value = 0;
+      });
+      updateLiveCareRatioPreview();
+
+      ['inp-pt-special', 'inp-pt-abnormal', 'inp-pt-care',
+       'inp-staff-support', 'inp-staff-care', 'inp-other-notes',
+       'inp-followup-result', 'inp-followup-date'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+    }
+
+    function loadHandoverForEdit(recordId) {
+      const rec = state.handoverLogs.find(r => r.id === recordId);
+      if (!rec) return;
+
+      document.getElementById('form-record-id').value = rec.id;
+      document.getElementById('editor-mode-tag').textContent = '修改覆寫模式';
+      document.getElementById('editor-mode-tag').className = 'px-2.5 py-0.5 rounded bg-rose-600 text-white font-bold text-xs';
+      document.getElementById('editor-heading').textContent = `編修交班紀錄：${rec.date} (${rec.shift})`;
+      document.getElementById('editor-id-label').textContent = rec.id;
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+
+      document.getElementById('inp-date').value = rec.date || '';
+      document.getElementById('inp-shift').value = rec.shift || '大夜班';
+      document.getElementById('inp-supervisor').value = rec.supervisor || '';
+
+      renderDynamicWardInputs(rec.wards || {});
+      document.getElementById('inp-er-visits').value = rec.erVisits || 0;
+      document.getElementById('inp-er-obs').value = rec.erObs || 0;
+      document.getElementById('inp-er-wait').value = rec.erWait || 0;
+
+      document.getElementById('inp-care-inst-day').value = rec.careInstDay || 0;
+      document.getElementById('inp-care-home-day').value = rec.careHomeDay || 0;
+      document.getElementById('inp-att-day').value = rec.attDay || 0;
+      document.getElementById('inp-care-inst-night').value = rec.careInstNight || 0;
+      document.getElementById('inp-care-home-night').value = rec.careHomeNight || 0;
+      document.getElementById('inp-att-night').value = rec.attNight || 0;
+      updateLiveCareRatioPreview();
+
+      document.getElementById('inp-pt-special').value = rec.ptSpecial || '';
+      document.getElementById('inp-pt-abnormal').value = rec.ptAbnormal || '';
+      document.getElementById('inp-pt-care').value = rec.ptCare || '';
+      document.getElementById('inp-staff-support').value = rec.staffSupport || '';
+      document.getElementById('inp-staff-care').value = rec.staffCare || '';
+      document.getElementById('inp-other-notes').value = rec.otherNotes || '';
+      document.getElementById('inp-followup-result').value = rec.followupResult || '';
+      document.getElementById('inp-followup-date').value = rec.followupDate || '';
+
+      document.getElementById('handover-editor-wrapper').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      notifyToast(`已載入 ${rec.date} ${rec.shift} 交班單，修改後按儲存即可覆寫`);
+    }
+
+    function toChineseHandoverRow(rec) {
+      const w = rec.wards || {};
+      return {
+        '紀錄編號': rec.id,
+        '更新時間': rec.updatedAt || '',
+        '交班日期': rec.date,
+        '班別': rec.shift,
+        '值班護理長簽名': rec.supervisor,
+        '3A大夜病人數': w['3A大夜病人數'] ?? '',
+        '5A大夜病人數': w['5A大夜病人數'] ?? '',
+        '6A大夜病人數': w['6A大夜病人數'] ?? '',
+        '7A大夜病人數': w['7A大夜病人數'] ?? '',
+        '7B大夜病人數': w['7B大夜病人數'] ?? '',
+        'RCW大夜病人數': w['RCW大夜病人數'] ?? '',
+        '2AI大夜病人數': w['2AI大夜病人數'] ?? '',
+        '6AICU大夜病人數': w['6AICU大夜病人數'] ?? '',
+        '全院大夜病人數': rec.totalNightPatients ?? 0,
+        'ER就診人次': rec.erVisits ?? '',
+        'ER留觀人次': rec.erObs ?? '',
+        'ER待床人數': rec.erWait ?? '',
+        '看護機構白班': rec.careInstDay ?? 0,
+        '看護居家白班': rec.careHomeDay ?? 0,
+        '照服員白班': rec.attDay ?? 0,
+        '看護機構夜班': rec.careInstNight ?? 0,
+        '看護居家夜班': rec.careHomeNight ?? 0,
+        '照服員夜班': rec.attNight ?? 0,
+        '6A防疫AB區收治': w['6A防疫AB區收治'] ?? '',
+        '病人與家屬事件_特殊情況及處理': rec.ptSpecial || '',
+        '病人與家屬事件_異常': rec.ptAbnormal || '',
+        '病人與家屬事件_特殊關照': rec.ptCare || '',
+        '員工特殊事件_人力支援與運用': rec.staffSupport || '',
+        '員工特殊事件_員工關懷': rec.staffCare || '',
+        '其他與建議': rec.otherNotes || '',
+        '處理方式及結果': rec.followupResult || '',
+        '追蹤日期': rec.followupDate || ''
+      };
+    }
+
+    function parseChineseHandoverRow(row) {
+      const rawDate = String(row['交班日期'] || '').slice(0, 10).replace(/\//g, '-');
+      const wardKeys = ['3A大夜病人數', '5A大夜病人數', '6A大夜病人數', '7A大夜病人數', '7B大夜病人數', 'RCW大夜病人數', '2AI大夜病人數', '6AICU大夜病人數', '6A防疫AB區收治'];
+      const wards = {};
+      wardKeys.forEach(k => {
+        if (row[k] !== '' && row[k] !== undefined && row[k] !== null) {
+          wards[k] = Number(row[k]) || 0;
+        }
+      });
+      return {
+        id: String(row['紀錄編號'] || ''),
+        updatedAt: String(row['更新時間'] || ''),
+        date: rawDate,
+        shift: String(row['班別'] || '大夜班'),
+        supervisor: String(row['值班護理長簽名'] || ''),
+        wards,
+        totalNightPatients: Number(row['全院大夜病人數']) || 0,
+        erVisits: Number(row['ER就診人次']) || 0,
+        erObs: Number(row['ER留觀人次']) || 0,
+        erWait: Number(row['ER待床人數']) || 0,
+        careInstDay: Number(row['看護機構白班']) || 0,
+        careHomeDay: Number(row['看護居家白班']) || 0,
+        attDay: Number(row['照服員白班']) || 0,
+        careInstNight: Number(row['看護機構夜班']) || 0,
+        careHomeNight: Number(row['看護居家夜班']) || 0,
+        attNight: Number(row['照服員夜班']) || 0,
+        ptSpecial: String(row['病人與家屬事件_特殊情況及處理'] || ''),
+        ptAbnormal: String(row['病人與家屬事件_異常'] || ''),
+        ptCare: String(row['病人與家屬事件_特殊關照'] || ''),
+        staffSupport: String(row['員工特殊事件_人力支援與運用'] || ''),
+        staffCare: String(row['員工特殊事件_員工關懷'] || ''),
+        otherNotes: String(row['其他與建議'] || ''),
+        followupResult: String(row['處理方式及結果'] || ''),
+        followupDate: String(row['追蹤日期'] || '').slice(0, 10).replace(/\//g, '-')
+      };
+    }
+
+    async function onSaveHandoverForm(e) {
+      e.preventDefault();
+      const existingId = document.getElementById('form-record-id').value.trim();
+      const dateVal = document.getElementById('inp-date').value;
+      const shiftVal = document.getElementById('inp-shift').value;
+      const supervisorVal = document.getElementById('inp-supervisor').value.trim();
+
+      const shiftCode = shiftVal === '大夜班' ? 'N' : (shiftVal === '小夜班' ? 'E' : 'D');
+      const id = existingId || `LOG-${dateVal.replace(/-/g, '')}-${shiftCode}-${String(Date.now()).slice(-3)}`;
+
+      const wards = {};
+      document.querySelectorAll('.ward-bed-input').forEach(inp => {
+        wards[inp.getAttribute('data-ward-code')] = Number(inp.value) || 0;
+      });
+
+      const rec = {
+        id,
+        updatedAt: new Date().toLocaleString('zh-TW', { hour12: false }),
+        date: dateVal,
+        shift: shiftVal,
+        supervisor: supervisorVal,
+        wards,
+        totalNightPatients: recalculateTotalBeds(),
+        erVisits: Number(document.getElementById('inp-er-visits').value) || 0,
+        erObs: Number(document.getElementById('inp-er-obs').value) || 0,
+        erWait: Number(document.getElementById('inp-er-wait').value) || 0,
+        careInstDay: Number(document.getElementById('inp-care-inst-day').value) || 0,
+        careHomeDay: Number(document.getElementById('inp-care-home-day').value) || 0,
+        attDay: Number(document.getElementById('inp-att-day').value) || 0,
+        careInstNight: Number(document.getElementById('inp-care-inst-night').value) || 0,
+        careHomeNight: Number(document.getElementById('inp-care-home-night').value) || 0,
+        attNight: Number(document.getElementById('inp-att-night').value) || 0,
+        ptSpecial: document.getElementById('inp-pt-special').value.trim(),
+        ptAbnormal: document.getElementById('inp-pt-abnormal').value.trim(),
+        ptCare: document.getElementById('inp-pt-care').value.trim(),
+        staffSupport: document.getElementById('inp-staff-support').value.trim(),
+        staffCare: document.getElementById('inp-staff-care').value.trim(),
+        otherNotes: document.getElementById('inp-other-notes').value.trim(),
+        followupResult: document.getElementById('inp-followup-result').value.trim(),
+        followupDate: document.getElementById('inp-followup-date').value
+      };
+
+      const idx = state.handoverLogs.findIndex(r => r.id === id);
+      if (idx !== -1) {
+        state.handoverLogs[idx] = rec;
+      } else {
+        state.handoverLogs.unshift(rec);
+      }
+
+      saveState();
+      renderHandoverHistory();
+      renderRatioPreviewTable();
+      await sendPayloadToGoogleSheet({ action: 'upsert_handover', record: toChineseHandoverRow(rec) });
+
+      notifyToast(existingId ? `已覆寫更新 ${dateVal} (${shiftVal}) 交班紀錄` : `已儲存 ${dateVal} (${shiftVal}) 新交班頁`);
+      prepareNewHandover();
+    }
+
+    function renderHandoverHistory() {
+      const listEl = document.getElementById('handover-history-list');
+      const shiftFilter = document.getElementById('filter-shift-select').value;
+      const kw = document.getElementById('filter-search-input').value.trim().toLowerCase();
+
+      const sorted = [...state.handoverLogs].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      const filtered = sorted.filter(r => {
+        if (shiftFilter !== 'ALL' && r.shift !== shiftFilter) return false;
+        if (kw && !`${r.date} ${r.supervisor} ${r.ptSpecial} ${r.staffSupport}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      document.getElementById('history-count-text').textContent = `共 ${filtered.length} 筆`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="logbook-page rounded-xl p-8 text-center text-xs text-slate-500">目前尚無交班紀錄，請由右側交班單開始新增。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.slice(0, 40).map(r => {
+        const shiftColor = r.shift === '大夜班'
+          ? 'bg-leather-green text-amber-200'
+          : (r.shift === '小夜班' ? 'bg-leather-burgundy text-amber-100' : 'bg-amber-700 text-white');
+        const notesPreview = [r.ptSpecial, r.ptAbnormal, r.staffSupport, r.otherNotes].filter(Boolean).join(' ｜ ') || '無特殊交班記事';
+        return `
+          <div class="logbook-page rounded-xl p-4 space-y-2.5 hover:border-leather-green transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-bold text-sm text-leather-green">${escapeHtml(r.date)}</span>
+                <span class="px-2 py-0.5 rounded text-[11px] font-bold ${shiftColor}">${escapeHtml(r.shift)}</span>
+              </div>
+              <button type="button" onclick="loadHandoverForEdit('${escapeHtml(r.id)}')"
+                class="px-2.5 py-1 rounded-lg bg-paper-warm hover:bg-leather-gold/30 border border-paper-border text-xs font-bold text-leather-green flex items-center gap-1 transition">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                <span>載入修改</span>
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <span>值班護理長：<strong class="text-leather-burgundy">${escapeHtml(r.supervisor || '未填寫')}</strong></span>
+              <span class="font-mono text-[11px] bg-emerald-50 text-emerald-900 px-2 py-0.5 rounded border border-emerald-200">
+                全院大夜：${r.totalNightPatients || 0}人 ｜ ER待床：${r.erWait || 0}
+              </span>
+            </div>
+            <p class="text-xs text-slate-700 line-clamp-2 bg-paper-warm/70 p-2 rounded-lg border border-paper-line">${escapeHtml(notesPreview)}</p>
+          </div>
+        `;
+      }).join('');
+
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    // ==================== 緊急照服員模組 ====================
+    function renderAttendantSection() {
+      document.getElementById('attendant-policy-display').textContent = state.config.attendantPolicy || '';
+      const chipsEl = document.getElementById('att-reason-chips');
+      chipsEl.innerHTML = (state.config.reasonTags || []).map(tag => `
+        <button type="button" onclick="appendAttReasonTag('${escapeHtml(tag)}')"
+          class="px-2 py-0.5 rounded-full bg-white hover:bg-amber-100 border border-amber-300 text-[11px] font-bold text-leather-burgundy transition">
+          + ${escapeHtml(tag)}
+        </button>
+      `).join('');
+
+      const feeSel = document.getElementById('att-inp-fee');
+      feeSel.innerHTML = (state.config.feeOptions || ['1對1', '1對多']).map(opt =>
+        `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`
+      ).join('');
+
+      renderAttendantList();
+    }
+
+    function appendAttReasonTag(tag) {
+      const inp = document.getElementById('att-inp-reason');
+      const cur = inp.value.trim();
+      if (!cur) {
+        inp.value = tag;
+      } else if (!cur.includes(tag)) {
+        inp.value = `${cur}、${tag}`;
+      }
+    }
+
+    function resetAttForm() {
+      document.getElementById('att-record-id').value = '';
+      document.getElementById('att-editor-title').innerHTML = `<i data-lucide="user-check" class="w-4 h-4"></i><span>新增 / 修改緊急照服員派案登錄</span>`;
+      document.getElementById('btn-cancel-att-edit').classList.add('hidden');
+      ['att-inp-datetime', 'att-inp-bed', 'att-inp-patient', 'att-inp-period', 'att-inp-reason', 'att-inp-worker'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function editAttendantRow(id) {
+      const item = state.attendants.find(a => a.id === id);
+      if (!item) return;
+      document.getElementById('att-record-id').value = item.id;
+      document.getElementById('att-editor-title').innerHTML = `<i data-lucide="edit" class="w-4 h-4"></i><span>修改緊急照服員紀錄：${escapeHtml(item.bedNo)}</span>`;
+      document.getElementById('btn-cancel-att-edit').classList.remove('hidden');
+
+      document.getElementById('att-inp-datetime').value = item.evalDatetime || '';
+      document.getElementById('att-inp-bed').value = item.bedNo || '';
+      document.getElementById('att-inp-patient').value = item.patientInfo || '';
+      document.getElementById('att-inp-period').value = item.period || '';
+      document.getElementById('att-inp-reason').value = item.reason || '';
+      document.getElementById('att-inp-worker').value = item.attendantName || '';
+      document.getElementById('att-inp-fee').value = item.feeType || '1對多';
+      document.getElementById('att-inp-evaluator').value = item.evaluator || '';
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function toChineseCaregiverRow(a) {
+      return {
+        '紀錄編號': a.id,
+        '更新時間': a.updatedAt || '',
+        '評估日期時間': a.evalDatetime,
+        '病人床號': a.bedNo,
+        '姓名病歷號': a.patientInfo,
+        '聘請原因': a.reason,
+        '聘請期間': a.period,
+        '照服員姓名': a.attendantName,
+        '費用方式': a.feeType,
+        '評估人員分機': a.evaluator
+      };
+    }
+
+    function parseChineseCaregiverRow(row) {
+      return {
+        id: String(row['紀錄編號'] || ''),
+        updatedAt: String(row['更新時間'] || ''),
+        evalDatetime: String(row['評估日期時間'] || ''),
+        bedNo: String(row['病人床號'] || ''),
+        patientInfo: String(row['姓名病歷號'] || ''),
+        reason: String(row['聘請原因'] || ''),
+        period: String(row['聘請期間'] || ''),
+        attendantName: String(row['照服員姓名'] || ''),
+        feeType: String(row['費用方式'] || '1對多'),
+        evaluator: String(row['評估人員分機'] || '')
+      };
+    }
+
+    async function onSaveAttendantForm(e) {
+      e.preventDefault();
+      const existingId = document.getElementById('att-record-id').value.trim();
+      const id = existingId || `CG-${Date.now()}`;
+      const item = {
+        id,
+        updatedAt: new Date().toLocaleString('zh-TW', { hour12: false }),
+        evalDatetime: document.getElementById('att-inp-datetime').value.trim(),
+        bedNo: document.getElementById('att-inp-bed').value.trim(),
+        patientInfo: document.getElementById('att-inp-patient').value.trim(),
+        reason: document.getElementById('att-inp-reason').value.trim(),
+        period: document.getElementById('att-inp-period').value.trim(),
+        attendantName: document.getElementById('att-inp-worker').value.trim(),
+        feeType: document.getElementById('att-inp-fee').value,
+        evaluator: document.getElementById('att-inp-evaluator').value.trim()
+      };
+
+      const idx = state.attendants.findIndex(a => a.id === id);
+      if (idx !== -1) state.attendants[idx] = item;
+      else state.attendants.unshift(item);
+
+      saveState();
+      renderAttendantList();
+      await sendPayloadToGoogleSheet({ action: 'upsert_caregiver', record: toChineseCaregiverRow(item) });
+      notifyToast(existingId ? '已更新緊急照服員紀錄' : '已新增緊急照服員派案登錄');
+      resetAttForm();
+    }
+
+    function renderAttendantList() {
+      document.getElementById('nav-att-count').textContent = state.attendants.length;
+      const tbody = document.getElementById('attendant-list-tbody');
+      if (state.attendants.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500">目前尚無緊急照服員登錄資料</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = state.attendants.map(a => `
+        <tr class="hover:bg-paper-warm/70">
+          <td class="py-2.5 px-4 font-mono">${escapeHtml(a.evalDatetime)}</td>
+          <td class="py-2.5 px-3 font-mono font-bold text-leather-green">${escapeHtml(a.bedNo)}</td>
+          <td class="py-2.5 px-3 font-semibold">${escapeHtml(a.patientInfo)}</td>
+          <td class="py-2.5 px-3">${escapeHtml(a.reason)}</td>
+          <td class="py-2.5 px-3 font-mono">${escapeHtml(a.period)}</td>
+          <td class="py-2.5 px-3 font-bold">${escapeHtml(a.attendantName)}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">${escapeHtml(a.feeType)}</span></td>
+          <td class="py-2.5 px-3">${escapeHtml(a.evaluator)}</td>
+          <td class="py-2.5 px-4 text-right">
+            <button type="button" onclick="editAttendantRow('${escapeHtml(a.id)}')" class="text-xs font-bold text-leather-green hover:underline">修改</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // ==================== 看護比報表預覽與 Excel 匯出/匯入 ====================
+    function getMonthDailyCareData(year, month) {
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+      const prefix = `${year}-${String(month).padStart(2, '0')}-`;
+      const dayMap = {};
+      state.handoverLogs.forEach(r => {
+        if (r.date && r.date.startsWith(prefix)) {
+          const d = parseInt(r.date.slice(8, 10), 10);
+          if (!dayMap[d] || r.shift === '大夜班') dayMap[d] = r;
+        }
+      });
+
+      const rows = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(year, month - 1, d);
+        const rec = dayMap[d] || {};
+        rows.push({
+          day: d,
+          weekday: weekdays[dt.getDay()],
+          instD: rec.careInstDay ?? '',
+          homeD: rec.careHomeDay ?? '',
+          instN: rec.careInstNight ?? '',
+          homeN: rec.careHomeNight ?? '',
+          attD: rec.attDay ?? '',
+          attN: rec.attNight ?? ''
+        });
+      }
+      return rows;
+    }
+
+    function renderRatioPreviewTable() {
+      const year = Number(document.getElementById('ratio-exp-year').value);
+      const month = Number(document.getElementById('ratio-exp-month').value);
+      const rows = getMonthDailyCareData(year, month);
+      const validCount = rows.filter(r => r.instD !== '' || r.instN !== '').length;
+      document.getElementById('ratio-preview-summary').textContent = `${year}年${String(month).padStart(2, '0')}月（已登錄 ${validCount} / ${rows.length} 日）`;
+
+      document.getElementById('ratio-preview-tbody').innerHTML = rows.map(r => {
+        const totD = (Number(r.instD) || 0) + (Number(r.homeD) || 0);
+        const totN = (Number(r.instN) || 0) + (Number(r.homeN) || 0);
+        const ratD = Number(r.attD) > 0 ? (totD / Number(r.attD)).toFixed(2) : '-';
+        const ratN = Number(r.attN) > 0 ? (totN / Number(r.attN)).toFixed(2) : '-';
+        return `
+          <tr>
+            <td class="py-1.5 px-2 border border-paper-line font-bold">${r.day}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${r.weekday}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${r.instD}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${r.homeD}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${r.instN}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${r.homeN}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${r.instD !== '' ? totD : ''}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${r.attD}</td>
+            <td class="py-1.5 px-2 border border-paper-line font-bold text-leather-burgundy">${ratD}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${r.instN !== '' ? totN : ''}</td>
+            <td class="py-1.5 px-2 border border-paper-line">${r.attN}</td>
+            <td class="py-1.5 px-2 border border-paper-line font-bold text-leather-burgundy">${ratN}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function buildMonthRatioSheet(year, month) {
+      const rows = getMonthDailyCareData(year, month);
+      const aoa = [
+        [],
+        [null, '奇美醫療財團法人佳里奇美醫院'],
+        [null, '同心看護中心照護人力比監測表'],
+        [],
+        [null, `${year}年`, null, '病人來源分類', null, null, null, '照護人力比'],
+        [null, `${String(month).padStart(2, '0')}月份`, null, '白班', null, '夜班', null, '白班', null, null, '夜班'],
+        [null, '日期', '星期', '機構', '居家', '機構', '居家', '病人數', '看護人數', '看護比', '病人數', '看護人數', '看護比']
+      ];
+
+      rows.forEach((r, idx) => {
+        const excelRow = 8 + idx;
+        aoa.push([
+          null,
+          r.day,
+          r.weekday,
+          r.instD === '' ? null : Number(r.instD),
+          r.homeD === '' ? null : Number(r.homeD),
+          r.instN === '' ? null : Number(r.instN),
+          r.homeN === '' ? null : Number(r.homeN),
+          { f: `D${excelRow}+E${excelRow}` },
+          r.attD === '' ? null : Number(r.attD),
+          { f: `IFERROR(H${excelRow}/I${excelRow},0)` },
+          { f: `F${excelRow}+G${excelRow}` },
+          r.attN === '' ? null : Number(r.attN),
+          { f: `IFERROR(K${excelRow}/L${excelRow},0)` }
+        ]);
+      });
+
+      const lastDataRow = 7 + rows.length;
+      aoa.push([
+        null, '日平均', null,
+        { f: `AVERAGE(D8:D${lastDataRow})` },
+        { f: `AVERAGE(E8:E${lastDataRow})` },
+        { f: `AVERAGE(F8:F${lastDataRow})` },
+        { f: `AVERAGE(G8:G${lastDataRow})` },
+        { f: `AVERAGE(H8:H${lastDataRow})` },
+        { f: `AVERAGE(I8:I${lastDataRow})` },
+        { f: `AVERAGE(J8:J${lastDataRow})` },
+        { f: `AVERAGE(K8:K${lastDataRow})` },
+        { f: `AVERAGE(L8:L${lastDataRow})` },
+        { f: `AVERAGE(M8:M${lastDataRow})` }
+      ]);
+      aoa.push([]);
+      aoa.push([null, '督導：　　　　　　　護理部部長：　　　　　　　醫療副院長：　　　　　　　院長：依核決權責決行']);
+      return XLSX.utils.aoa_to_sheet(aoa);
+    }
+
+    function exportNursingRatioExcel(mode) {
+      if (typeof XLSX === 'undefined') {
+        notifyToast('Excel 元件尚未載入完成，請稍候再試');
+        return;
+      }
+      const year = Number(document.getElementById('ratio-exp-year').value);
+      const month = Number(document.getElementById('ratio-exp-month').value);
+      const wb = XLSX.utils.book_new();
+
+      if (mode === 'fullYear') {
+        for (let m = 1; m <= 12; m++) {
+          const ws = buildMonthRatioSheet(year, m);
+          XLSX.utils.book_append_sheet(wb, ws, `${year}${String(m).padStart(2, '0')}`);
+        }
+        XLSX.writeFile(wb, `${year}年同心看護中心照護人力比監測表_全年.xlsx`);
+      } else {
+        const ws = buildMonthRatioSheet(year, month);
+        XLSX.utils.book_append_sheet(wb, ws, `${year}${String(month).padStart(2, '0')}`);
+        XLSX.writeFile(wb, `${year}年${String(month).padStart(2, '0')}月_同心看護中心照護人力比監測表.xlsx`);
+      }
+      notifyToast('已匯出正式格式看護比監測表 (.xlsx)');
+    }
+
+    function exportGeneralLogbookExcel() {
+      const wb = XLSX.utils.book_new();
+      const rows = state.handoverLogs.map(toChineseHandoverRow);
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, '交班日誌');
+      XLSX.writeFile(wb, `佳里奇美醫院_值護交班日誌總檔_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      notifyToast('已匯出值護交班日誌完整總檔');
+    }
+
+    function exportAttendantListExcel() {
+      const wb = XLSX.utils.book_new();
+      const rows = state.attendants.map(toChineseCaregiverRow);
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, '緊急照服員');
+      XLSX.writeFile(wb, `佳里奇美醫院_緊急照服員核銷名冊_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      notifyToast('已匯出緊急照服員名冊');
+    }
+
+    function importLegacyRatioExcel(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          let importedCount = 0;
+          wb.SheetNames.forEach(sname => {
+            if (/^\d{6}$/.test(sname)) {
+              const yr = Number(sname.slice(0, 4));
+              const mo = Number(sname.slice(4, 6));
+              const ws = wb.Sheets[sname];
+              const aoa = XLSX.utils.sheet_to_json(ws, { header: 1 });
+              for (let r = 7; r < aoa.length; r++) {
+                const row = aoa[r] || [];
+                const day = Number(row[1]);
+                if (day >= 1 && day <= 31) {
+                  const dateStr = `${yr}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                  const id = `CARE-${yr}${String(mo).padStart(2, '0')}${String(day).padStart(2, '0')}`;
+                  const existing = state.handoverLogs.find(x => x.date === dateStr && x.shift === '大夜班');
+                  const target = existing || {
+                    id,
+                    updatedAt: new Date().toLocaleString('zh-TW', { hour12: false }),
+                    date: dateStr,
+                    shift: '大夜班',
+                    supervisor: '',
+                    wards: {},
+                    totalNightPatients: 0
+                  };
+                  target.careInstDay = Number(row[3]) || 0;
+                  target.careHomeDay = Number(row[4]) || 0;
+                  target.careInstNight = Number(row[5]) || 0;
+                  target.careHomeNight = Number(row[6]) || 0;
+                  target.attDay = Number(row[8]) || 0;
+                  target.attNight = Number(row[11]) || 0;
+                  if (!existing) state.handoverLogs.push(target);
+                  importedCount++;
+                }
+              }
+            }
+          });
+          saveState();
+          renderHandoverHistory();
+          renderRatioPreviewTable();
+          notifyToast(`成功解析並匯入 ${importedCount} 筆每日看護比數據！`);
+        } catch (err) {
+          notifyToast('解析舊 Excel 失敗，請確認檔案格式正確');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // ==================== 系統維護後台面板功能 ====================
+    function renderAdminPanels() {
+      const wardList = document.getElementById('admin-ward-list');
+      wardList.innerHTML = state.config.wards.map((w, idx) => `
+        <div class="px-3.5 py-2.5 flex items-center justify-between text-xs">
+          <div>
+            <span class="font-mono font-bold text-leather-green">${escapeHtml(w.code)}</span>
+            <span class="text-slate-500 ml-2">${escapeHtml(w.label)}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="toggleWardActive(${idx})"
+              class="px-2 py-0.5 rounded text-[11px] font-bold ${w.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+              ${w.active ? '已啟用' : '已隱藏'}
+            </button>
+            <button type="button" onclick="removeWard(${idx})" class="text-rose-600 hover:underline text-[11px]">刪除</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('admin-policy-textarea').value = state.config.attendantPolicy || '';
+      const tagList = document.getElementById('admin-reason-tags-list');
+      tagList.innerHTML = (state.config.reasonTags || []).map((t, idx) => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-leather-burgundy text-xs font-bold">
+          ${escapeHtml(t)}
+          <button type="button" onclick="removeReasonTag(${idx})" class="text-rose-700 hover:text-rose-950 ml-1">&times;</button>
+        </span>
+      `).join('');
+    }
+
+    function addWardItem() {
+      const code = document.getElementById('new-ward-code').value.trim();
+      const label = document.getElementById('new-ward-label').value.trim() || `${code}大夜病人數`;
+      if (!code) return;
+      state.config.wards.push({ code, label, active: true });
+      document.getElementById('new-ward-code').value = '';
+      document.getElementById('new-ward-label').value = '';
+      saveState();
+      renderAdminPanels();
+      renderDynamicWardInputs();
+      notifyToast(`已新增統計單位：${label}`);
+    }
+
+    function toggleWardActive(idx) {
+      state.config.wards[idx].active = !state.config.wards[idx].active;
+      saveState();
+      renderAdminPanels();
+      renderDynamicWardInputs();
+    }
+
+    function removeWard(idx) {
+      state.config.wards.splice(idx, 1);
+      saveState();
+      renderAdminPanels();
+      renderDynamicWardInputs();
+    }
+
+    function saveAttendantPolicy() {
+      state.config.attendantPolicy = document.getElementById('admin-policy-textarea').value;
+      saveState();
+      renderAttendantSection();
+      notifyToast('已更新緊急照服員公告原則');
+    }
+
+    function addReasonTag() {
+      const val = document.getElementById('new-reason-tag').value.trim();
+      if (!val) return;
+      state.config.reasonTags.push(val);
+      document.getElementById('new-reason-tag').value = '';
+      saveState();
+      renderAdminPanels();
+      renderAttendantSection();
+    }
+
+    function removeReasonTag(idx) {
+      state.config.reasonTags.splice(idx, 1);
+      saveState();
+      renderAdminPanels();
+      renderAttendantSection();
+    }
+
+    function exportConfigJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `佳里奇美_值護交班系統備份_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    function importConfigJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed.config) state.config = Object.assign({}, DEFAULT_STATE.config, parsed.config);
+          if (Array.isArray(parsed.handoverLogs)) state.handoverLogs = parsed.handoverLogs;
+          if (Array.isArray(parsed.attendants)) state.attendants = parsed.attendants;
+          saveState();
+          renderAdminPanels();
+          renderDynamicWardInputs();
+          renderHandoverHistory();
+          renderAttendantSection();
+          notifyToast('已成功還原設定與交班資料備份！');
+        } catch (e) {
+          notifyToast('備份檔格式錯誤，無法還原');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== 單一登入框、12小時記憶與 Google Sheet 雙密碼驗證 ====================
+    function isAppsScriptHost() {
+      return typeof google !== 'undefined' && google.script && google.script.run;
+    }
+
+    function getActiveSession() {
+      try {
+        const raw = localStorage.getItem(AUTH_SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.passcode || !parsed.expiresAt) return null;
+        if (Date.now() > parsed.expiresAt) {
+          localStorage.removeItem(AUTH_SESSION_KEY);
+          return null;
+        }
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function setActiveSession(passcode, role) {
+      const session = {
+        passcode: String(passcode).trim(),
+        role: role === 'admin' ? 'admin' : 'duty',
+        expiresAt: Date.now() + SESSION_TTL_MS
+      };
+      localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+      applyRolePermissions(session);
+    }
+
+    function applyRolePermissions(session) {
+      const overlay = document.getElementById('login-gate-overlay');
+      const adminTabBtn = document.getElementById('nav-btn-admin');
+      const url = localStorage.getItem(GS_WEBHOOK_KEY) || '';
+
+      if (!session) {
+        overlay.classList.remove('hidden');
+        adminTabBtn.classList.add('hidden');
+        updateCloudBadge(isAppsScriptHost() || Boolean(url), null);
+        return;
+      }
+
+      overlay.classList.add('hidden');
+      if (session.role === 'admin') {
+        adminTabBtn.classList.remove('hidden');
+      } else {
+        adminTabBtn.classList.add('hidden');
+        if (!document.getElementById('panel-admin').classList.contains('hidden')) {
+          document.querySelector('.nav-tab-btn[data-tab="handover"]').click();
+        }
+      }
+      updateCloudBadge(isAppsScriptHost() || Boolean(url), session);
+    }
+
+    function logoutSession() {
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      document.getElementById('gate-passcode-input').value = '';
+      document.getElementById('gate-error-msg').classList.add('hidden');
+      applyRolePermissions(null);
+      notifyToast('已登出並鎖定系統');
+    }
+
+    function initGsWebhookUI() {
+      // 支援透過網址參數 ?api=https://script.google.com/... 自動寫入並記憶
+      const params = new URLSearchParams(window.location.search);
+      const queryApi = params.get('api');
+      if (queryApi && queryApi.startsWith('https://script.google.com/')) {
+        localStorage.setItem(GS_WEBHOOK_KEY, queryApi.trim());
+      }
+
+      const url = localStorage.getItem(GS_WEBHOOK_KEY) || DEFAULT_GS_WEBAPP_URL || '';
+      if (url && !localStorage.getItem(GS_WEBHOOK_KEY)) {
+        localStorage.setItem(GS_WEBHOOK_KEY, url);
+      }
+      document.getElementById('admin-gs-url').value = url;
+
+      const session = getActiveSession();
+      if (session) {
+        document.getElementById('admin-gs-passcode').value = session.passcode;
+        applyRolePermissions(session);
+        if (isAppsScriptHost() || url) {
+          pullFromGoogleSheet(true);
+        }
+      } else {
+        applyRolePermissions(null);
+      }
+    }
+
+    function copyShareableGithubLink() {
+      const url = document.getElementById('admin-gs-url').value.trim() || localStorage.getItem(GS_WEBHOOK_KEY) || '';
+      if (!url) {
+        notifyToast('請先在上方填入 Google Apps Script 部署網址並儲存');
+        return;
+      }
+      const base = `${window.location.origin}${window.location.pathname}`;
+      const shareUrl = `${base}?api=${encodeURIComponent(url)}`;
+      const temp = document.createElement('textarea');
+      temp.value = shareUrl;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      notifyToast('已複製值班專用連結！傳給護理長點開即自動連上試算表');
+    }
+
+    async function onLoginGateSubmit(e) {
+      e.preventDefault();
+      const inputEl = document.getElementById('gate-passcode-input');
+      const errEl = document.getElementById('gate-error-msg');
+      const btn = document.getElementById('gate-submit-btn');
+      const passcode = inputEl.value.trim();
+      if (!passcode) return;
+
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+
+      const url = localStorage.getItem(GS_WEBHOOK_KEY) || '';
+
+      if (isAppsScriptHost()) {
+        google.script.run
+          .withSuccessHandler((data) => {
+            btn.disabled = false;
+            const role = data && data.role ? data.role : 'duty';
+            setActiveSession(passcode, role);
+            document.getElementById('admin-gs-passcode').value = passcode;
+            applyRemoteSheetData(data);
+            notifyToast(role === 'admin' ? '管理員身分驗證成功（記憶 12 小時）' : '值班護理長驗證成功（記憶 12 小時）');
+          })
+          .withFailureHandler((err) => {
+            btn.disabled = false;
+            errEl.textContent = err.message || '密碼錯誤，請重新確認';
+            errEl.classList.remove('hidden');
+          })
+          .apiVerifyAndLoad(passcode);
+        return;
+      }
+
+      if (url) {
+        try {
+          const endpoint = `${url}?action=list&passcode=${encodeURIComponent(passcode)}`;
+          const res = await fetch(endpoint);
+          const data = await res.json();
+          btn.disabled = false;
+          if (data && data.ok) {
+            const role = data.role || 'duty';
+            setActiveSession(passcode, role);
+            document.getElementById('admin-gs-passcode').value = passcode;
+            applyRemoteSheetData(data);
+            notifyToast(role === 'admin' ? '管理員身分驗證成功（記憶 12 小時）' : '值班護理長驗證成功（記憶 12 小時）');
+          } else {
+            errEl.textContent = (data && data.message) || '密碼錯誤，請重新確認';
+            errEl.classList.remove('hidden');
+          }
+        } catch (err) {
+          btn.disabled = false;
+          errEl.textContent = '無法連線至 Google Sheet 後台，請檢查網路狀態';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      // 純本機離線預覽模式（未綁定試算表時）
+      btn.disabled = false;
+      const role = passcode.toLowerCase().includes('admin') ? 'admin' : 'duty';
+      setActiveSession(passcode, role);
+      notifyToast('已進入本機離線模式（記憶 12 小時）');
+    }
+
+    async function saveAndVerifyGsConnection() {
+      const url = document.getElementById('admin-gs-url').value.trim();
+      const passcode = document.getElementById('admin-gs-passcode').value.trim();
+      localStorage.setItem(GS_WEBHOOK_KEY, url);
+
+      if (!passcode) {
+        notifyToast('請先輸入密碼再進行驗證');
+        return;
+      }
+
+      if (isAppsScriptHost()) {
+        google.script.run
+          .withSuccessHandler((data) => {
+            setActiveSession(passcode, data.role || 'admin');
+            applyRemoteSheetData(data);
+            notifyToast('密碼驗證成功，已從 Google 試算表載入最新資料！');
+          })
+          .withFailureHandler((err) => {
+            notifyToast(err.message || '密碼驗證失敗');
+          })
+          .apiVerifyAndLoad(passcode);
+        return;
+      }
+
+      if (!url) {
+        updateCloudBadge(false, getActiveSession());
+        notifyToast('請輸入 Apps Script 部署網址，或直接從 Apps Script 網址開啟本系統');
+        return;
+      }
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'verify', passcode })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          setActiveSession(passcode, data.role || 'admin');
+          notifyToast('密碼驗證成功，已連線至 Google Sheet 後台！');
+        } else {
+          notifyToast(data && data.message ? data.message : '密碼驗證失敗');
+        }
+      } catch (err) {
+        notifyToast('連線失敗：請確認 Apps Script 部署權限為「所有人」且網址正確');
+      }
+    }
+
+    function applyRemoteSheetData(data) {
+      state.handoverLogs = Array.isArray(data.handover)
+        ? data.handover.map(parseChineseHandoverRow).filter(x => x.id)
+        : [];
+      state.attendants = Array.isArray(data.caregiver)
+        ? data.caregiver.map(parseChineseCaregiverRow).filter(x => x.id)
+        : [];
+      saveState();
+      renderHandoverHistory();
+      renderAttendantList();
+      renderRatioPreviewTable();
+    }
+
+    async function pullFromGoogleSheet(silent = false) {
+      const session = getActiveSession();
+      const url = localStorage.getItem(GS_WEBHOOK_KEY) || document.getElementById('admin-gs-url').value.trim();
+      const passcode = (session && session.passcode) || document.getElementById('admin-gs-passcode').value.trim();
+      if (!passcode) {
+        if (!silent) notifyToast('請先登入並驗證密碼');
+        return;
+      }
+
+      if (isAppsScriptHost()) {
+        google.script.run
+          .withSuccessHandler((data) => {
+            setActiveSession(passcode, data.role || (session && session.role) || 'duty');
+            applyRemoteSheetData(data);
+            if (!silent) notifyToast('已從 Google 試算表同步最新資料！');
+          })
+          .withFailureHandler((err) => {
+            if (!silent) notifyToast(err.message || '讀取失敗，請檢查密碼');
+          })
+          .apiVerifyAndLoad(passcode);
+        return;
+      }
+
+      if (!url) {
+        if (!silent) notifyToast('請先填寫 Apps Script 網址與密碼');
+        return;
+      }
+
+      try {
+        const endpoint = `${url}?action=list&passcode=${encodeURIComponent(passcode)}`;
+        const res = await fetch(endpoint);
+        const data = await res.json();
+        if (!data || !data.ok) {
+          if (!silent) notifyToast(data && data.message ? data.message : '讀取失敗，請檢查密碼');
+          return;
+        }
+        setActiveSession(passcode, data.role || (session && session.role) || 'duty');
+        applyRemoteSheetData(data);
+        if (!silent) notifyToast('已從 Google Sheet 同步最新交班與緊急照服員資料！');
+      } catch (err) {
+        if (!silent) notifyToast('讀取 Google Sheet 發生錯誤，請檢查網路或部署狀態');
+      }
+    }
+
+    function updateCloudBadge(isOnline, session) {
+      const badge = document.getElementById('cloud-status-badge');
+      const authBadge = document.getElementById('auth-status-badge');
+      if (isOnline) {
+        badge.textContent = isAppsScriptHost() ? 'Apps Script 原生試算表連線' : 'Google Sheet 督導雲端已綁定';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-900 text-emerald-200 border border-emerald-400/50';
+      } else {
+        badge.textContent = '本機自動存檔模式';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono bg-black/30 text-amber-200/90 border border-amber-400/30';
+      }
+      if (session) {
+        const roleLabel = session.role === 'admin' ? '管理員已驗證' : '值班護理長已驗證';
+        authBadge.textContent = `${roleLabel} (12h記憶)`;
+        authBadge.className = session.role === 'admin'
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-mono bg-leather-gold text-leather-green font-bold'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-800 text-white border border-emerald-300/50';
+      } else {
+        authBadge.textContent = '尚未驗證密碼';
+        authBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-950/60 text-amber-200 border border-amber-300/30';
+      }
+    }
+
+    async function sendPayloadToGoogleSheet(payloadObj) {
+      const session = getActiveSession();
+      const passcode = session && session.passcode;
+      if (!passcode) return;
+
+      if (isAppsScriptHost()) {
+        if (payloadObj.action === 'upsert_handover') {
+          google.script.run
+            .withFailureHandler((err) => notifyToast(`雲端寫入失敗：${err.message}`))
+            .apiUpsertHandover(passcode, payloadObj.record);
+        } else if (payloadObj.action === 'upsert_caregiver') {
+          google.script.run
+            .withFailureHandler((err) => notifyToast(`雲端寫入失敗：${err.message}`))
+            .apiUpsertCaregiver(passcode, payloadObj.record);
+        }
+        return;
+      }
+
+      const url = localStorage.getItem(GS_WEBHOOK_KEY);
+      if (!url) return;
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(Object.assign({ passcode }, payloadObj))
+        });
+      } catch (e) {}
+    }
+
+    async function pushAllToGoogleSheet() {
+      const url = localStorage.getItem(GS_WEBHOOK_KEY);
+      const session = getActiveSession();
+      const passcode = (session && session.passcode) || document.getElementById('admin-gs-passcode').value.trim();
+      if (!passcode || (!isAppsScriptHost() && !url)) {
+        notifyToast('請先輸入驗證密碼（若為外部網頁需一併填寫部署網址）！');
+        return;
+      }
+      notifyToast(`正在同步 ${state.handoverLogs.length} 筆交班與 ${state.attendants.length} 筆照服員紀錄...`);
+      for (const rec of state.handoverLogs) {
+        await sendPayloadToGoogleSheet({ action: 'upsert_handover', record: toChineseHandoverRow(rec) });
+      }
+      for (const att of state.attendants) {
+        await sendPayloadToGoogleSheet({ action: 'upsert_caregiver', record: toChineseCaregiverRow(att) });
+      }
+      notifyToast('全量同步指令已送出至 Google Sheet！');
+    }
+  </script>
+</body>
+</html>
