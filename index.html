@@ -270,9 +270,9 @@
           <div>
             <label class="f">班別</label>
             <div class="seg" id="f-shift">
+              <button type="button" data-v="大夜班">大夜</button>
               <button type="button" data-v="白班">白班</button>
               <button type="button" data-v="小夜班">小夜</button>
-              <button type="button" data-v="大夜班">大夜</button>
             </div>
           </div>
           <div>
@@ -352,9 +352,9 @@
           <input type="month" id="h-month" style="max-width:180px">
           <div class="seg" id="h-shift" style="flex:1;min-width:240px">
             <button type="button" data-v="" class="on">全部</button>
+            <button type="button" data-v="大夜班">大夜</button>
             <button type="button" data-v="白班">白班</button>
             <button type="button" data-v="小夜班">小夜</button>
-            <button type="button" data-v="大夜班">大夜</button>
           </div>
           <input type="text" id="h-kw" placeholder="搜尋姓名或事件內容" style="flex:2;min-width:180px">
         </div>
@@ -508,6 +508,8 @@ const EVENT_KEYS = ['病人與家屬事件_特殊情況及處理', '病人與家
 const REASON_TAGS = ['獨居', '無家屬', '高風險跌倒疑慮', '無法配合醫囑', '意識不清/躁動', '急診凌晨入院無家屬'];
 const SHIFT_CODE = { '白班': 'D', '小夜班': 'E', '大夜班': 'N' };
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+const SHIFT_ORDER = { '大夜班': 1, '白班': 2, '小夜班': 3 }; // 一天的交班順序
+const shiftRank = (s) => SHIFT_ORDER[s] || 9;
 
 let session = null;
 let DB = { handover: [], caregiver: [] };
@@ -803,7 +805,7 @@ function renderHistory() {
     .filter(r => r['交班日期'].startsWith(month))
     .filter(r => !shift || r['班別'] === shift)
     .filter(r => !kw || [r['值班護理長簽名'], ...EVENT_KEYS.map(k => r[k]), r['處理方式及結果']].join(' ').toLowerCase().includes(kw))
-    .sort((a, b) => (b['交班日期'] + (SHIFT_CODE[b['班別']] || '')).localeCompare(a['交班日期'] + (SHIFT_CODE[a['班別']] || '')));
+    .sort((a, b) => b['交班日期'].localeCompare(a['交班日期']) || shiftRank(a['班別']) - shiftRank(b['班別']));
   $('h-count').textContent = `${month.replace('-', ' 年 ')} 月共 ${list.length} 張交班單`;
   const admin = session && session.role === 'admin';
   $('h-list').innerHTML = list.length ? list.map(r => {
@@ -1007,9 +1009,12 @@ function addRatioSheet(wb, year, month) {
   rows.forEach((r, i) => {
     const n = 8 + i;
     ws.getRow(n).height = 20.1;
+    const pd = (r.instD || 0) + (r.homeD || 0), pn = (r.instN || 0) + (r.homeN || 0);
     const vals = [r.day, r.weekday, r.instD, r.homeD, r.instN, r.homeN,
-      { formula: `IF(COUNT(D${n}:E${n})=0,"",D${n}+E${n})` }, r.attD, { formula: `IFERROR(H${n}/I${n},"")` },
-      { formula: `IF(COUNT(F${n}:G${n})=0,"",F${n}+G${n})` }, r.attN, { formula: `IFERROR(K${n}/L${n},"")` }];
+      { formula: `IF(COUNT(D${n}:E${n})=0,"",D${n}+E${n})`, result: r.rec ? pd : '' }, r.attD,
+      { formula: `IFERROR(H${n}/I${n},"")`, result: r.rec && r.attD ? pd / r.attD : '' },
+      { formula: `IF(COUNT(F${n}:G${n})=0,"",F${n}+G${n})`, result: r.rec ? pn : '' }, r.attN,
+      { formula: `IFERROR(K${n}/L${n},"")`, result: r.rec && r.attN ? pn / r.attN : '' }];
     vals.forEach((v, k) => {
       const col = k + 2, cell = ws.getCell(n, col);
       cell.value = v;
@@ -1021,11 +1026,18 @@ function addRatioSheet(wb, year, month) {
   });
 
   const last = 7 + rows.length, avg = last + 1;
+  const filled = rows.filter(r => r.rec);
+  const mean = (f) => { const v = filled.map(f).filter(x => x !== null && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : ''; };
+  const avgResult = {
+    D: mean(r => r.instD), E: mean(r => r.homeD), F: mean(r => r.instN), G: mean(r => r.homeN),
+    H: mean(r => r.instD + r.homeD), I: mean(r => r.attD), J: mean(r => r.attD ? (r.instD + r.homeD) / r.attD : null),
+    K: mean(r => r.instN + r.homeN), L: mean(r => r.attN), M: mean(r => r.attN ? (r.instN + r.homeN) / r.attN : null)
+  };
   ws.getRow(avg).height = 24;
   for (let col = 2; col <= 13; col++) {
     const cell = ws.getCell(avg, col), L = String.fromCharCode(64 + col);
     if (col === 2) cell.value = '日平均';
-    else if (col >= 4) cell.value = { formula: `IFERROR(AVERAGE(${L}8:${L}${last}),"")` };
+    else if (col >= 4) cell.value = { formula: `IFERROR(AVERAGE(${L}8:${L}${last}),"")`, result: avgResult[L] };
     cell.font = font(col === 2 ? 12 : 14, col !== 2);
     cell.alignment = { horizontal: col === 2 ? 'center' : 'right', vertical: 'middle' };
     if (col >= 4) cell.numFmt = '0.0_);[Red]\\(0.0\\)';
@@ -1055,6 +1067,7 @@ async function exportRatio(mode) {
   }).filter(Boolean);
   if (gaps.length && !confirm(`以下日期還沒有看護比數字，匯出後會是空白：\n\n${gaps.join('\n')}\n\n仍要匯出嗎？`)) return;
   const wb = new ExcelJS.Workbook();
+  wb.calcProperties.fullCalcOnLoad = true;
   months.forEach(mm => addRatioSheet(wb, y, mm));
   await downloadWb(wb, mode === 'year' ? `${y}年看護比.xlsx` : `${y}年${pad(m)}月_看護比.xlsx`);
 }
@@ -1078,7 +1091,7 @@ function exportLogbook(mode) {
   const { y, m } = selectedReportMonth();
   const prefix = `${y}-${pad(m)}`;
   const rows = DB.handover.filter(r => mode === 'all' || r['交班日期'].startsWith(prefix))
-    .sort((a, b) => (a['交班日期'] + a['班別']).localeCompare(b['交班日期'] + b['班別']));
+    .sort((a, b) => a['交班日期'].localeCompare(b['交班日期']) || shiftRank(a['班別']) - shiftRank(b['班別']));
   exportTable('交班日誌', HANDOVER_HEADERS, rows, mode === 'all' ? `交班日誌_全部_${ymd()}.xlsx` : `交班日誌_${y}年${pad(m)}月.xlsx`);
 }
 
