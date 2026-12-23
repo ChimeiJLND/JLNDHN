@@ -226,6 +226,18 @@
   #login .notice b { color: #F4C56A; }
   #login .notice svg { color: #F4C56A; }
   #login { flex-direction: column; }
+  /* 三班護病比 */
+  .npr-ratios { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .npr-chip { border-radius: 11px; padding: 8px 10px; text-align: center; border: 1px solid var(--paper-line); background: var(--paper-warm); }
+  .npr-chip .lbl { font-size: 12px; font-weight: 800; color: var(--muted); }
+  .npr-chip .val { font-size: 22px; font-weight: 900; font-family: "JetBrains Mono", ui-monospace, monospace; color: var(--green); }
+  .npr-chip .std { font-size: 11.5px; color: var(--muted); }
+  .npr-chip.ok { background: var(--green-soft); border-color: #C9DACE; }
+  .npr-chip.over { background: var(--wine-soft); border-color: #E7C3C7; }
+  .npr-chip.over .val { color: var(--wine); }
+  .npr-meta { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  table.t td.over { color: var(--wine) !important; font-weight: 900; background: var(--wine-soft) !important; }
+  table.t tfoot td { background: var(--paper-warm); font-weight: 800; color: var(--green); }
 </style>
 </head>
 <body>
@@ -302,6 +314,22 @@
             <label class="f">值班護理長</label>
             <input type="text" id="f-sup" placeholder="姓名">
           </div>
+        </div>
+      </div>
+
+      <div class="card wine" id="npr-card">
+        <h2><span class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>今日三班護病比 <span class="tag">任一班可填</span></h2>
+        <p class="hint">急性一般病房（不含 HN、NP、實護），日期跟著上方「交班日期」。同一天誰最後儲存就以誰為準。</p>
+        <div class="grid g4" style="margin-top:10px">
+          <div class="num-box"><label>床位數</label><input type="number" min="0" inputmode="numeric" data-n="床位數"></div>
+          <div class="num-box"><label>白班上班人數</label><input type="number" min="0" step="0.5" inputmode="decimal" data-n="白班上班人數"></div>
+          <div class="num-box"><label>小夜上班人數</label><input type="number" min="0" step="0.5" inputmode="decimal" data-n="小夜上班人數"></div>
+          <div class="num-box"><label>大夜上班人數</label><input type="number" min="0" step="0.5" inputmode="decimal" data-n="大夜上班人數"></div>
+        </div>
+        <div class="npr-ratios" id="npr-ratios"></div>
+        <div class="row" style="margin-top:10px">
+          <span class="npr-meta" id="npr-meta" style="flex:1"></span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="saveNprOnly()">只儲存護病比</button>
         </div>
       </div>
 
@@ -459,6 +487,25 @@
           </table>
         </div>
       </div>
+      <div class="card wine">
+        <h2><span class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>每日三班護病比 <span class="tag">標準 白班 10・小夜 13・大夜 15</span></h2>
+        <p class="hint">月份跟上方看護比報表同一個。護病比 ＝ 床位數 ÷ 上班人數，超過標準以紅字標示。</p>
+        <div class="row" style="margin-top:10px">
+          <button class="btn btn-wine" onclick="exportNpr('month')"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>匯出本月 Excel</button>
+          <button class="btn btn-primary" onclick="exportNpr('year')"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>匯出全年 Excel</button>
+        </div>
+        <div id="n-alert" class="banner err hidden" style="margin-top:12px"></div>
+        <div class="scroll" style="margin-top:12px">
+          <table class="t">
+            <thead>
+              <tr><th rowspan="2">日</th><th rowspan="2">星期</th><th rowspan="2">床位數</th><th colspan="3">上班人數</th><th colspan="3">護病比</th><th rowspan="2">填寫人</th></tr>
+              <tr><th>白班</th><th>小夜</th><th>大夜</th><th>白班 10</th><th>小夜 13</th><th>大夜 15</th></tr>
+            </thead>
+            <tbody id="n-body"></tbody>
+            <tfoot id="n-foot"></tfoot>
+          </table>
+        </div>
+      </div>
       <div class="card">
         <h2><span class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></span>其他匯出</h2>
         <div class="row">
@@ -484,6 +531,13 @@
         <p class="hint">舊表單沒有的日子，可以用之前手做的看護比 Excel 補上。只會補交班本「沒有看護比數字」的日子，已有的不會被蓋掉。</p>
         <label class="btn btn-ghost" style="margin-top:12px">選擇 Excel 檔
           <input type="file" accept=".xlsx" class="hidden" onchange="importRatioExcel(event)">
+        </label>
+      </div>
+      <div class="card gold">
+        <h2><span class="ic"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg></span>④ 匯入舊《每日三班護病比》Excel</h2>
+        <p class="hint">讀取「115.1」「114.12」這類分頁。系統沒有的日子會補上；系統已有但缺漏的欄位會補齊；兩邊數字不同時以系統為準，不覆寫。</p>
+        <label class="btn btn-ghost" style="margin-top:12px">選擇 Excel 檔
+          <input type="file" accept=".xlsx" class="hidden" onchange="importNprExcel(event)">
         </label>
       </div>
       <div class="card wine">
@@ -536,9 +590,11 @@ const SHIFT_ORDER = { '大夜班': 1, '白班': 2, '小夜班': 3 }; // 一天�
 const shiftRank = (s) => SHIFT_ORDER[s] || 9;
 
 let session = null;
-let DB = { handover: [], caregiver: [] };
+let DB = { handover: [], caregiver: [], npr: {} };
 let currentId = '';      // 目前交班單的紀錄編號（空白＝新單）
 let dirty = false;
+let nprDirty = false;   // 三班護病比有修改
+const isDirty = () => dirty || nprDirty;
 
 // ============================== 小工具 ==============================
 const $ = (id) => document.getElementById(id);
@@ -631,9 +687,9 @@ function showLoginErr(msg) {
 }
 
 function logout() {
-  if (dirty && !confirm('交班單還沒儲存，確定登出？')) return;
+  if (isDirty() && !confirm('交班單還沒儲存，確定登出？')) return;
   localStorage.removeItem(LS_SESSION);
-  session = null; DB = { handover: [], caregiver: [] };
+  session = null; DB = { handover: [], caregiver: [], npr: {} };
   $('app').classList.add('hidden'); $('login').classList.remove('hidden');
   $('pass-input').value = '';
 }
@@ -664,8 +720,10 @@ function applyData(data) {
     '交班日期': normDate(r['交班日期']), '追蹤日期': normDate(r['追蹤日期']), '紀錄編號': String(r['紀錄編號'])
   }));
   DB.caregiver = (data.caregiver || []).map(r => Object.assign({}, r, { '紀錄編號': String(r['紀錄編號']) }));
+  DB.npr = {};
+  (data.npr || []).forEach(r => { const d = normDate(r['日期']); if (d) DB.npr[d] = Object.assign({}, r, { '日期': d }); });
   // 交班單還沒動過 → 用最新資料重新判斷這一班是否已有單（避免蓋掉別人剛填的）
-  if (!dirty && $('f-date').value) loadSlot(false);
+  if (!isDirty() && $('f-date').value) loadSlot(false);
   renderHistory(); renderAttList(); renderRatio();
 }
 
@@ -705,11 +763,12 @@ function fillForm(rec) {
 
 // 換日期或班別：已有這一班的單就載入，沒有就開空白單
 function loadSlot(fromUser) {
-  if (fromUser && dirty && !confirm('目前的交班單還沒儲存，確定切換？')) return false;
+  if (fromUser && isDirty() && !confirm('目前的交班單還沒儲存，確定切換？')) return false;
   const date = $('f-date').value, shift = getShift();
   const rec = findRecord(date, shift);
   currentId = rec ? rec['紀錄編號'] : '';
   fillForm(rec);
+  fillNpr(date);
   const banner = $('form-banner');
   if (rec) {
     banner.className = 'banner warn';
@@ -719,7 +778,7 @@ function loadSlot(fromUser) {
     banner.innerHTML = `新的交班單：<b>${esc(date)} ${esc(shift)}</b>`;
   }
   toggleNightSections();
-  dirty = false; updateSaveStatus();
+  dirty = false; nprDirty = false; updateSaveStatus();
   return true;
 }
 
@@ -730,18 +789,18 @@ function toggleNightSections() {
 }
 
 function newForm(force) {
-  if (!force && dirty && !confirm('清空目前填寫的內容？')) return;
+  if (!force && isDirty() && !confirm('清空目前填寫的內容？')) return;
   $('f-date').value = ymd();
   setShift(guessShift());
-  dirty = false;
+  dirty = false; nprDirty = false;
   loadSlot(false);
 }
 
 function openRecord(id) {
   const rec = DB.handover.find(r => r['紀錄編號'] === id);
   if (!rec) return;
-  if (dirty && !confirm('目前的交班單還沒儲存，確定開啟另一張？')) return;
-  dirty = false;
+  if (isDirty() && !confirm('目前的交班單還沒儲存，確定開啟另一張？')) return;
+  dirty = false; nprDirty = false;
   showTab('form');
   $('f-date').value = rec['交班日期'];
   setShift(rec['班別']);
@@ -752,8 +811,8 @@ function openRecord(id) {
 
 // 從報表補登：開該日大夜班
 function openDayNight(date) {
-  if (dirty && !confirm('目前的交班單還沒儲存，確定切換？')) return;
-  dirty = false;
+  if (isDirty() && !confirm('目前的交班單還沒儲存，確定切換？')) return;
+  dirty = false; nprDirty = false;
   showTab('form');
   $('f-date').value = date; setShift('大夜班'); loadSlot(false);
   setTimeout(() => { const el = document.querySelector('[data-k="看護機構白班"]'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus(); }, 300);
@@ -770,11 +829,12 @@ function updateCalc() {
   };
   $('ratio-d').textContent = line('看護機構白班', '看護居家白班', '照服員白班');
   $('ratio-n').textContent = line('看護機構夜班', '看護居家夜班', '照服員夜班');
+  updateNprCalc();
 }
 
 function updateSaveStatus() {
-  $('save-status').textContent = dirty ? '● 有修改尚未儲存' : (currentId ? '已儲存' : '');
-  $('save-status').style.color = dirty ? 'var(--wine)' : '';
+  $('save-status').textContent = isDirty() ? '● 有修改尚未儲存' : (currentId ? '已儲存' : '');
+  $('save-status').style.color = isDirty() ? 'var(--wine)' : '';
 }
 
 function collectForm() {
@@ -808,7 +868,11 @@ async function saveHandover() {
     if (i >= 0) DB.handover[i] = rec; else DB.handover.push(rec);
     currentId = rec['紀錄編號'];
     localStorage.setItem(LS_LASTNAME, rec['值班護理長簽名']);
-    dirty = false;
+    if (nprDirty) {
+      try { await saveNpr(rec['值班護理長簽名']); }
+      catch (e2) { toast('交班單已儲存，但三班護病比儲存失敗：' + e2.message, 8000); nprDirty = false; return; }
+    }
+    dirty = false; nprDirty = false;
     loadSlot(false);
     renderHistory(); renderRatio();
     toast(`✅ 已儲存 ${rec['交班日期']} ${rec['班別']} 交班單`);
@@ -966,6 +1030,7 @@ function selectedReportMonth() {
 
 function renderRatio() {
   if (!session || session.role !== 'admin') return;
+  renderNpr();
   const { y, m } = selectedReportMonth();
   const rows = monthDays(y, m);
   const miss = rows.filter(r => !r.rec && !r.future);
@@ -1214,6 +1279,259 @@ async function importRatioExcel(ev) {
   finally { busy(false); }
 }
 
+
+// ============================== 每日三班護病比 ==============================
+const NPR_KEYS = ['床位數', '白班上班人數', '小夜上班人數', '大夜上班人數'];
+const NPR_SHIFTS = [
+  { key: '白班上班人數', label: '白班', std: 10 },
+  { key: '小夜上班人數', label: '小夜', std: 13 },
+  { key: '大夜上班人數', label: '大夜', std: 15 }
+];
+const nprRatio = (beds, staff) => (num(beds) !== null && Number(staff) > 0) ? Number(beds) / Number(staff) : null;
+
+function fillNpr(date) {
+  const r = DB.npr[date] || {};
+  document.querySelectorAll('[data-n]').forEach(el => { const v = r[el.dataset.n]; el.value = (v === null || v === undefined) ? '' : v; });
+  $('npr-meta').textContent = r['更新時間'] ? `最後更新：${r['填寫人'] || '未署名'}，${r['更新時間']}` : '這一天還沒有人填寫';
+  updateNprCalc();
+}
+
+function readNprForm() {
+  const o = {};
+  document.querySelectorAll('[data-n]').forEach(el => { o[el.dataset.n] = el.value === '' ? '' : Number(el.value); });
+  return o;
+}
+
+function updateNprCalc() {
+  const f = readNprForm();
+  $('npr-ratios').innerHTML = NPR_SHIFTS.map(sh => {
+    const r = nprRatio(f['床位數'], f[sh.key]);
+    const cls = r === null ? '' : (r > sh.std ? 'over' : 'ok');
+    return `<div class="npr-chip ${cls}"><div class="lbl">${sh.label}護病比</div>
+      <div class="val">${r === null ? '—' : r.toFixed(1)}</div>
+      <div class="std">標準 ≤ ${sh.std}${r !== null && r > sh.std ? '・超標' : ''}</div></div>`;
+  }).join('');
+}
+
+async function saveNpr(filler) {
+  const date = $('f-date').value;
+  const rec = Object.assign({ '日期': date, '填寫人': filler || $('f-sup').value.trim() }, readNprForm());
+  const res = await api('save_npr', { record: rec });
+  rec['更新時間'] = res.updatedAt;
+  DB.npr[date] = rec;
+  nprDirty = false;
+  fillNpr(date);
+  if (session.role === 'admin') renderNpr();
+}
+
+async function saveNprOnly() {
+  const f = readNprForm();
+  if (NPR_KEYS.every(k => f[k] === '')) { toast('請先填床位數或上班人數'); return; }
+  if (!$('f-sup').value.trim()) { toast('請填值班護理長姓名（記錄填寫人）'); $('f-sup').focus(); return; }
+  busy(true, '儲存護病比…');
+  try { await saveNpr(); localStorage.setItem(LS_LASTNAME, $('f-sup').value.trim()); updateSaveStatus(); toast(`✅ 已儲存 ${$('f-date').value} 三班護病比`); }
+  catch (err) { toast('❌ ' + err.message, 8000); }
+  finally { busy(false); }
+}
+
+function nprMonthDays(year, month) {
+  const n = new Date(year, month, 0).getDate(), today = ymd();
+  return Array.from({ length: n }, (_, i) => {
+    const date = `${year}-${pad(month)}-${pad(i + 1)}`;
+    return { day: i + 1, date, future: date > today, rec: DB.npr[date] || null, weekday: WEEK[new Date(year, month - 1, i + 1).getDay()] };
+  });
+}
+
+function nprAverages(rows) {
+  const avg = (k) => { const v = rows.map(r => r.rec && num(r.rec[k])).filter(x => x !== null && x !== undefined && x !== false); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const a = {}; NPR_KEYS.forEach(k => { a[k] = avg(k); });
+  return a;
+}
+
+function openNprDate(date) {
+  if (isDirty() && !confirm('目前的交班單還沒儲存，確定切換？')) return;
+  dirty = false; nprDirty = false;
+  showTab('form');
+  $('f-date').value = date; loadSlot(false);
+  setTimeout(() => { $('npr-card').scrollIntoView({ block: 'start', behavior: 'smooth' }); const el = document.querySelector('[data-n="床位數"]'); el && el.focus(); }, 300);
+}
+
+function renderNpr() {
+  if (!$('n-body')) return;
+  const { y, m } = selectedReportMonth();
+  const rows = nprMonthDays(y, m);
+  const incomplete = rows.filter(r => !r.future && (!r.rec || NPR_KEYS.some(k => num(r.rec[k]) === null)));
+  const alert = $('n-alert');
+  if (incomplete.length) {
+    alert.innerHTML = `⚠️ ${incomplete.length} 天沒填或沒填完整：` +
+      incomplete.map(r => `<a href="#" onclick="openNprDate('${r.date}');return false" style="color:inherit;font-weight:700">${r.day}日</a>`).join('、') + '　（點日期直接補登）';
+    alert.classList.remove('hidden');
+  } else alert.classList.add('hidden');
+
+  const cell = (v) => (v === null || v === undefined || v === '') ? '' : esc(v);
+  $('n-body').innerHTML = rows.map(r => {
+    if (!r.rec) return `<tr class="${r.future ? 'future' : 'miss'}"><td><b>${r.day}</b></td><td>${r.weekday}</td>
+      <td colspan="7">${r.future ? '' : '尚未登錄'}</td>
+      <td>${r.future ? '' : `<button class="btn btn-wine btn-sm" onclick="openNprDate('${r.date}')">補登</button>`}</td></tr>`;
+    const ratios = NPR_SHIFTS.map(sh => {
+      const v = nprRatio(r.rec['床位數'], r.rec[sh.key]);
+      return `<td class="${v !== null && v > sh.std ? 'over' : ''}">${v === null ? '' : v.toFixed(1)}</td>`;
+    }).join('');
+    return `<tr><td><b>${r.day}</b></td><td>${r.weekday}</td><td>${cell(r.rec['床位數'])}</td>
+      <td>${cell(r.rec['白班上班人數'])}</td><td>${cell(r.rec['小夜上班人數'])}</td><td>${cell(r.rec['大夜上班人數'])}</td>
+      ${ratios}<td><a href="#" onclick="openNprDate('${r.date}');return false">${esc(r.rec['填寫人'] || '修改')}</a></td></tr>`;
+  }).join('');
+  const a = nprAverages(rows);
+  const f1 = (v) => v === null ? '' : v.toFixed(1);
+  $('n-foot').innerHTML = `<tr><td colspan="2">月平均</td><td>${f1(a['床位數'])}</td><td>${f1(a['白班上班人數'])}</td><td>${f1(a['小夜上班人數'])}</td><td>${f1(a['大夜上班人數'])}</td>
+    ${NPR_SHIFTS.map(sh => { const v = nprRatio(a['床位數'], a[sh.key]); return `<td class="${v !== null && v > sh.std ? 'over' : ''}">${v === null ? '' : v.toFixed(1)}</td>`; }).join('')}<td></td></tr>`;
+}
+
+// ---- 匯出：還原《每日三班護病比》原表格式（分頁名 115.12） ----
+function addNprSheet(wb, year, month) {
+  const roc = year - 1911;
+  const ws = wb.addWorksheet(`${roc}.${month}`, {
+    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true }
+  });
+  const font = (sz = 12, bold = false) => ({ name: 'PMingLiU', size: sz, bold });
+  const THIN = { style: 'thin' }, box = { top: THIN, left: THIN, bottom: THIN, right: THIN };
+  const center = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  const fillRatio = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF1DD' } };
+  const fillHead = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE5DFEC' } };
+  for (let c = 1; c <= 8; c++) ws.getColumn(c).width = 13;
+
+  ws.mergeCells('A1:G1');
+  ws.getCell('A1').value = '佳里院區(不含HN，NP,實護)';
+  ws.getCell('A1').font = font(16, true); ws.getCell('A1').alignment = center;
+  ws.getCell('H1').value = `${roc}.${month}`;
+  ws.getCell('H1').font = font(12); ws.getCell('H1').alignment = center;
+
+  ws.mergeCells('A2:A3'); ws.mergeCells('B2:B3'); ws.mergeCells('C2:E2'); ws.mergeCells('F2:H2');
+  [['A2', '日期', 12], ['B2', '床位數', 12], ['C2', '急性一般病房上班人數', 10], ['F2', '三班護病比', 12],
+   ['C3', '白班', 10], ['D3', '小夜', 10], ['E3', '大夜', 10], ['F3', '白班10', 12], ['G3', '小夜13', 12], ['H3', '大夜15', 12]]
+    .forEach(([a, v, sz]) => { const c = ws.getCell(a); c.value = v; c.font = font(sz, a >= 'F'); c.alignment = center; });
+  for (let r = 2; r <= 3; r++) for (let c = 1; c <= 8; c++) {
+    const cell = ws.getCell(r, c); cell.border = box;
+    if (c >= 6) cell.fill = r === 2 ? fillHead : fillRatio;
+  }
+
+  const rows = nprMonthDays(year, month);
+  rows.forEach((d, i) => {
+    const n = 4 + i, rec = d.rec || {};
+    const v = (k) => num(rec[k]);
+    const beds = v('床位數'), cD = v('白班上班人數'), cE = v('小夜上班人數'), cN = v('大夜上班人數');
+    const ratio = (st) => (beds !== null && st) ? beds / st : '';
+    const vals = [d.day, beds, cD, cE, cN,
+      { formula: `IFERROR(B${n}/C${n},"")`, result: ratio(cD) },
+      { formula: `IFERROR(B${n}/D${n},"")`, result: ratio(cE) },
+      { formula: `IFERROR(B${n}/E${n},"")`, result: ratio(cN) }];
+    vals.forEach((val, k) => {
+      const cell = ws.getCell(n, k + 1);
+      cell.value = val; cell.font = font(12); cell.alignment = center; cell.border = box;
+      if (k >= 2) cell.numFmt = '0.0';
+      if (k >= 5) cell.fill = fillRatio;
+    });
+  });
+
+  // 月平均（固定在第 36 列，與原表相同）
+  const a = nprAverages(rows), avgRow = 36;
+  const avgVals = ['月平均',
+    { formula: 'IFERROR(AVERAGE(B4:B34),"")', result: a['床位數'] ?? '' },
+    { formula: 'IFERROR(AVERAGE(C4:C34),"")', result: a['白班上班人數'] ?? '' },
+    { formula: 'IFERROR(AVERAGE(D4:D34),"")', result: a['小夜上班人數'] ?? '' },
+    { formula: 'IFERROR(AVERAGE(E4:E34),"")', result: a['大夜上班人數'] ?? '' },
+    { formula: `IFERROR(B${avgRow}/C${avgRow},"")`, result: nprRatio(a['床位數'], a['白班上班人數']) ?? '' },
+    { formula: `IFERROR(B${avgRow}/D${avgRow},"")`, result: nprRatio(a['床位數'], a['小夜上班人數']) ?? '' },
+    { formula: `IFERROR(B${avgRow}/E${avgRow},"")`, result: nprRatio(a['床位數'], a['大夜上班人數']) ?? '' }];
+  avgVals.forEach((val, k) => {
+    const cell = ws.getCell(avgRow, k + 1);
+    cell.value = val; cell.font = font(12, true); cell.alignment = center; cell.border = box;
+    if (k >= 1) cell.numFmt = '0.0';
+    if (k >= 5) cell.fill = fillRatio;
+  });
+
+  // 超標紅字（與網頁相同標準）
+  [['F', 10], ['G', 13], ['H', 15]].forEach(([col, std]) => {
+    ws.addConditionalFormatting({ ref: `${col}4:${col}${avgRow}`, rules: [{ type: 'cellIs', operator: 'greaterThan', formulae: [std], priority: 1,
+      style: { font: { color: { argb: 'FFC00000' }, bold: true } } }] });
+  });
+}
+
+async function exportNpr(mode) {
+  if (typeof ExcelJS === 'undefined') { toast('Excel 元件還在載入，請稍候再試'); return; }
+  const { y, m } = selectedReportMonth();
+  const months = mode === 'year' ? Array.from({ length: 12 }, (_, i) => i + 1) : [m];
+  const gaps = months.map(mm => {
+    const miss = nprMonthDays(y, mm).filter(r => !r.future && !r.rec).map(r => r.day);
+    return miss.length ? `${mm}月：${miss.join('、')}日` : '';
+  }).filter(Boolean);
+  if (gaps.length && !confirm(`以下日期還沒有三班護病比，匯出後會是空白：\n\n${gaps.join('\n')}\n\n仍要匯出嗎？`)) return;
+  const wb = new ExcelJS.Workbook();
+  wb.calcProperties.fullCalcOnLoad = true;
+  months.forEach(mm => addNprSheet(wb, y, mm));
+  await downloadWb(wb, mode === 'year' ? `每日三班護病比_${y - 1911}年.xlsx` : `每日三班護病比_${y - 1911}.${m}.xlsx`);
+}
+
+// ---- 匯入舊《每日三班護病比》：分頁名「115.1」「114.12」；找「日期」欄（值 1–31），右邊依序是床位數、白、小夜、大夜 ----
+async function importNprExcel(ev) {
+  const file = ev.target.files[0]; ev.target.value = '';
+  if (!file) return;
+  const wb = new ExcelJS.Workbook();
+  try { await wb.xlsx.load(await file.arrayBuffer()); } catch (e) { toast('讀不到這個 Excel 檔'); return; }
+  const val = (c) => { let v = c.value; if (v && typeof v === 'object' && 'result' in v) v = v.result; return num(v); };
+  const parsed = [], skipped = [];
+  wb.eachSheet(ws => {
+    const mt = /^(\d{3})\.(\d{1,2})$/.exec(String(ws.name).trim());
+    if (!mt) { skipped.push(ws.name); return; }
+    const y = Number(mt[1]) + 1911, m = Number(mt[2]);
+    if (m < 1 || m > 12) { skipped.push(ws.name); return; }
+    const maxDay = new Date(y, m, 0).getDate();
+    // 找日期欄：第 4 列值為 1 的欄
+    let dc = 0;
+    for (let c = 1; c <= 4; c++) if (val(ws.getRow(4).getCell(c)) === 1) { dc = c; break; }
+    if (!dc) { skipped.push(ws.name); return; }
+    for (let n = 4; n <= 34; n++) {
+      const row = ws.getRow(n), day = val(row.getCell(dc));
+      if (!(day >= 1 && day <= maxDay)) continue;
+      const rec = { '日期': `${y}-${pad(m)}-${pad(day)}`,
+        '床位數': val(row.getCell(dc + 1)), '白班上班人數': val(row.getCell(dc + 2)),
+        '小夜上班人數': val(row.getCell(dc + 3)), '大夜上班人數': val(row.getCell(dc + 4)) };
+      if (NPR_KEYS.every(k => rec[k] === null)) continue;
+      parsed.push(rec);
+    }
+  });
+  if (!parsed.length) { toast('檔案裡找不到「115.1」這類分頁的每日資料'); return; }
+
+  const toWrite = [], differ = [];
+  let added = 0, completed = 0, same = 0;
+  parsed.forEach(p => {
+    const cur = DB.npr[p['日期']];
+    if (!cur) { added++; toWrite.push(Object.assign({ '填寫人': '舊Excel匯入' }, p, ...NPR_KEYS.map(k => ({ [k]: p[k] ?? '' })))); return; }
+    const merged = Object.assign({}, cur);
+    let filled = false, diff = false;
+    NPR_KEYS.forEach(k => {
+      const a = num(cur[k]), b = p[k];
+      if (a === null && b !== null) { merged[k] = b; filled = true; }
+      else if (a !== null && b !== null && a !== b) diff = true;
+    });
+    if (diff) differ.push(p['日期']);
+    if (filled) { completed++; toWrite.push(merged); } else if (!diff) same++;
+  });
+  const months = [...new Set(parsed.map(p => p['日期'].slice(0, 7)))].sort();
+  let msg = `檔案共 ${parsed.length} 天（${months[0]} ～ ${months[months.length - 1]}）\n\n` +
+    `• 系統沒有、將新增：${added} 天\n• 系統有但缺欄位、將補齊：${completed} 天\n• 已一致：${same} 天\n• 數字不同：${differ.length} 天（以系統為準，不覆寫）`;
+  if (differ.length) msg += `\n   ${differ.slice(0, 12).join('、')}${differ.length > 12 ? '…' : ''}`;
+  if (!toWrite.length) { alert(msg + '\n\n沒有需要寫入的資料。'); return; }
+  if (!confirm(msg + '\n\n確定寫入？')) return;
+  busy(true, `寫入 ${toWrite.length} 天…`);
+  try {
+    for (let i = 0; i < toWrite.length; i += 200) await api('bulk_save_npr', { records: toWrite.slice(i, i + 200) });
+    await refreshData(true);
+    toast(`✅ 三班護病比：新增 ${added} 天、補齊 ${completed} 天`, 6000);
+  } catch (err) { toast('❌ ' + err.message, 8000); }
+  finally { busy(false); }
+}
+
 function copyShare() {
   const el = $('share-link'); el.select();
   (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).then(
@@ -1277,7 +1595,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const form = $('tab-form');
   form.addEventListener('input', e => {
     if (e.target.id === 'f-date') return;
-    dirty = true; updateSaveStatus(); updateCalc();
+    if (e.target.dataset.n) nprDirty = true; else dirty = true; updateSaveStatus(); updateCalc();
   });
   let lastDate = '';
   $('f-date').addEventListener('focus', () => { lastDate = $('f-date').value; });
@@ -1298,7 +1616,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('a-month').addEventListener('change', renderAttList);
   $('r-month').addEventListener('change', renderRatio);
 
-  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
   resetAttForm();
   session = loadSession();
