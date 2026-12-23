@@ -1023,7 +1023,7 @@ function monthDays(year, month) {
 }
 
 function selectedReportMonth() {
-  if (!$('r-month').value) { const d = new Date(); d.setDate(0); $('r-month').value = ym(d); } // 預設上個月
+  if (!$('r-month').value) $('r-month').value = ym(); // 預設本月
   const [y, m] = $('r-month').value.split('-').map(Number);
   return { y, m };
 }
